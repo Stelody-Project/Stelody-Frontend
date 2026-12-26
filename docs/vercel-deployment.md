@@ -9,7 +9,7 @@ GitHub의 `MinHyukJi1226/Stelody` 저장소를 가져와 다음 값을 지정합
 | 설정                | 값                                         |
 | ------------------- | ------------------------------------------ |
 | Framework Preset    | Vite                                       |
-| Root Directory      | `frontend`                                 |
+| Root Directory      | 저장소 루트                                |
 | Production Branch   | `main`                                     |
 | Node.js Version     | `24.x`                                     |
 | Install Command     | `npm ci`                                   |
@@ -17,7 +17,7 @@ GitHub의 `MinHyukJi1226/Stelody` 저장소를 가져와 다음 값을 지정합
 | Output Directory    | `dist`                                     |
 | `VITE_API_BASE_URL` | `/api/v1` (미설정 시에도 코드 기본값 동일) |
 
-명령과 출력 경로는 `frontend/vercel.json`에도 명시되어 있습니다. `API_PROXY_TARGET`은 로컬 Vite 개발 프록시 전용이므로 Vercel에 설정하지 않습니다. Render의 DB 접속 정보, Google client secret, 토큰 암호화 키는 프론트 환경변수에 넣지 않습니다.
+명령과 출력 경로는 `vercel.json`에도 명시되어 있습니다. `API_PROXY_TARGET`은 로컬 Vite 개발 프록시 전용이므로 Vercel에 설정하지 않습니다. Render의 DB 접속 정보, Google client secret, 토큰 암호화 키는 프론트 환경변수에 넣지 않습니다.
 
 `npm run preview`를 운영 서버 명령으로 등록하지 않습니다. Vercel이 `dist`의 정적 파일을 제공합니다. Vercel 프로젝트를 생성하거나 외부 설정을 변경하는 작업은 이 저장소 설정만으로 실행되지 않습니다.
 
@@ -57,7 +57,7 @@ Google OAuth 클라이언트에는 위 표의 콜백 URL 3개를 정확히 등�
 5. YouTube 연결과 취소 후 계정 화면 복귀를 확인합니다. 탈퇴 재인증은 인증 후 확인 화면까지만 검증하고, 검증 목적으로 실제 계정을 삭제하지 않습니다.
 6. 모바일 화면과 외부 프로필·썸네일·YouTube 임베드를 확인합니다. 프록시·쿠키·인증 리디렉션은 로컬 Vite preview만으로 검증 완료했다고 판단하지 않습니다.
 
-첫 배포에 방문 분석 SDK나 광고를 추가하지 않습니다. 자체 광고는 향후에도 도입하지 않는 운영 방침입니다. 공개 전에는 별도 작업인 문서 최종 확정·공개 링크와 가입 안내를 완료해야 합니다. 이 배포 설정은 검토 중인 `frontend/legal/` 초안을 사이트 문서로 게시하지 않습니다.
+첫 배포에 방문 분석 SDK나 광고를 추가하지 않습니다. 자체 광고는 향후에도 도입하지 않는 운영 방침입니다. 공개 전에는 별도 작업인 문서 최종 확정·공개 링크와 가입 안내를 완료해야 합니다. 이 배포 설정은 검토 중인 `legal/` 초안을 사이트 문서로 게시하지 않습니다.
 
 ## 5. 도메인 구매 후 `stelody.xyz` 연결
 

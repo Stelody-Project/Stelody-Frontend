@@ -4,7 +4,7 @@ React SPA의 공통 UI와 공개 노래 탐색 화면입니다. 홈에서 최신
 
 ## 로컬 실행
 
-Node.js 24 LTS와 npm 10 이상을 사용합니다. `frontend/`에서 실행합니다.
+Node.js 24 LTS와 npm 10 이상을 사용합니다. 저장소 루트에서 실행합니다.
 
 ```sh
 nvm use
