@@ -38,7 +38,9 @@ export function SongDetailPage() {
     !unavailable &&
     query.data?.song.youtubeId &&
     isYoutubeId(query.data.song.youtubeId) &&
-    !isYoutubeId(songId)
+    songId !== query.data.song.youtubeId &&
+    songId !== query.data.selectedVideo?.youtubeId &&
+    !query.data.videos?.some((video) => video.youtubeId === songId)
   ) {
     return (
       <Navigate
