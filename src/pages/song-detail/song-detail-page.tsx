@@ -7,10 +7,12 @@ import { useQuery } from '@tanstack/react-query'
 import { Navigate, useLocation, useParams } from 'react-router'
 import { z } from 'zod'
 import {
+  selectedSongVideo,
   songDetailOptions,
   type SongDetail,
 } from '@/features/songs/detail-queries'
 import { useMemberDirectory } from '@/features/members/use-member-directory'
+import { SongVersionLink } from './components/song-version-link'
 import { RelatedCovers } from './components/related-covers'
 import { ApiError } from '@/shared/api/errors'
 import { StatePanel } from '@/shared/ui/state-panel'
@@ -36,7 +38,7 @@ export function SongDetailPage() {
     !unavailable &&
     query.data?.song.youtubeId &&
     isYoutubeId(query.data.song.youtubeId) &&
-    songId !== query.data.song.youtubeId
+    !isYoutubeId(songId)
   ) {
     return (
       <Navigate
@@ -100,7 +102,7 @@ export function SongDetailPage() {
             </div>
           )}
           <SongContent
-            key={`${query.data.song.id}-${query.data.representativeVideo.id}`}
+            key={`${query.data.song.id}-${query.data.selectedVideo?.id ?? query.data.representativeVideo.id}`}
             detail={query.data}
           />
         </>
@@ -138,6 +140,9 @@ function SongContent({ detail }: { detail: SongDetail }) {
     return () => observer.disconnect()
   }, [])
   const { song } = detail
+  const publishedAt = detail.selectedVideo
+    ? selectedSongVideo(detail).publishedAt
+    : song.publishedAt
   const members = useMemberDirectory(
     song.participants.some((participant) => participant.kind === 'MEMBER'),
   )
@@ -178,15 +183,19 @@ function SongContent({ detail }: { detail: SongDetail }) {
                   공개일
                 </h2>
                 <div className="flex flex-col-reverse items-start gap-1">
-                  <time className="text-sm" dateTime={song.publishedAt}>
-                    {new Intl.DateTimeFormat('ko-KR', {
-                      timeZone: 'Asia/Seoul',
-                      year: 'numeric',
-                      month: 'long',
-                      day: '2-digit',
-                    }).format(new Date(song.publishedAt))}{' '}
-                    공개
-                  </time>
+                  {publishedAt ? (
+                    <time className="text-sm" dateTime={publishedAt}>
+                      {new Intl.DateTimeFormat('ko-KR', {
+                        timeZone: 'Asia/Seoul',
+                        year: 'numeric',
+                        month: 'long',
+                        day: '2-digit',
+                      }).format(new Date(publishedAt))}{' '}
+                      공개
+                    </time>
+                  ) : (
+                    <span className="text-sm text-muted">미확인</span>
+                  )}
                   {song.isSpecialEvent && (
                     <span className="text-xs text-brand wrap-anywhere">
                       {song.specialEventLabel || '특별한 날'}
@@ -203,6 +212,7 @@ function SongContent({ detail }: { detail: SongDetail }) {
             </div>
           </div>
         </section>
+        <SongVersionLink detail={detail} members={members} />
         {detail.relatedSongs.length > 0 && (
           <section
             aria-labelledby="related-title"

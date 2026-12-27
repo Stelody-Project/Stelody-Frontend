@@ -1,3 +1,4 @@
+import { detail } from './song-detail-fixtures'
 import { test, expect, emptyPage } from './fixtures'
 import {
   member,
@@ -181,8 +182,14 @@ test('멤버 목록의 로딩·오류·재시도·빈 목록을 구분한다', a
   }
 })
 
-test('10곡씩 표시하고 3D 탭은 별도 필터·커서로 조회한다', async ({ page }) => {
+test('10곡씩 표시하고 3D 탭은 별도 필터·커서·영상으로 조회한다', async ({
+  page,
+}) => {
   const requests: URLSearchParams[] = []
+  const alternate = 'threeDVideo'
+  await page.route('https://www.youtube-nocookie.com/**', (route) =>
+    route.fulfill({ body: '<html></html>', contentType: 'text/html' }),
+  )
   await page.route(`**/api/v1/members/${member.id}/songs?*`, (route) => {
     const params = new URL(route.request().url()).searchParams
     requests.push(params)
@@ -195,6 +202,7 @@ test('10곡씩 표시하고 3D 탭은 별도 필터·커서로 조회한다', as
             {
               ...memberSong(20),
               videoVersion: 'STANDARD',
+              threeDYoutubeId: alternate,
             },
           ],
         },
@@ -228,7 +236,7 @@ test('10곡씩 표시하고 3D 탭은 별도 필터·커서로 조회한다', as
   await list.getByRole('button', { name: '3D 라이브', exact: true }).click()
   await expect(list.getByRole('link', { name: /3D LIVE/ })).toHaveAttribute(
     'href',
-    `/songs/${memberSong(20).id}`,
+    `/songs/${alternate}`,
   )
   await expect(list.getByText('3D LIVE', { exact: true })).toBeVisible()
   await expect(
@@ -241,6 +249,34 @@ test('10곡씩 표시하고 3D 탭은 별도 필터·커서로 조회한다', as
       .map((p) => p.get('size')),
   ).toEqual(['1', '10'])
   expect(requests.at(-1)?.has('cursor')).toBe(false)
+  await page.route(`**/api/v1/songs/by-youtube/${alternate}`, (route) =>
+    route.fulfill({
+      json: {
+        ...detail,
+        song: {
+          ...detail.song,
+          youtubeId: detail.representativeVideo.youtubeId,
+        },
+        selectedVideo: {
+          ...detail.representativeVideo,
+          id: '3d-video',
+          youtubeId: alternate,
+        },
+      },
+    }),
+  )
+  await list.getByRole('link', { name: /3D LIVE/ }).click()
+  await expect(page).toHaveURL(`/songs/${alternate}`)
+  await expect(
+    page.locator(`iframe[title="${detail.song.title} YouTube 영상"]`),
+  ).toHaveAttribute(
+    'src',
+    `https://www.youtube-nocookie.com/embed/${alternate}`,
+  )
+  await page.goBack()
+  await expect(list.getByRole('link', { name: /3D LIVE/ })).toBeVisible()
+  await page.goBack()
+  await expect(list.getByRole('link')).toHaveCount(10)
 })
 
 test('잘못된 멤버 주소는 요청하지 않고 없는 멤버·비공개·오류를 구분한다', async ({

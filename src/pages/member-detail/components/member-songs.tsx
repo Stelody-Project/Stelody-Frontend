@@ -246,10 +246,15 @@ function MemberSongList({
                 ? 'ORIGINAL'
                 : 'COVER'
             const participants = participantLabel(song, members)
+            const videoId = isThreeD
+              ? (song.threeDYoutubeId ?? song.youtubeId)
+              : song.youtubeId
             return (
               <li key={song.id}>
                 <Link
-                  to={songPath(song)}
+                  to={songPath(
+                    videoId ? { id: song.id, youtubeId: videoId } : song,
+                  )}
                   className={`${row} py-2.5 transition-colors hover:bg-surface focus-visible:bg-surface`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5 lg:gap-5">

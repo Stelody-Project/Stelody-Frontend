@@ -1,9 +1,15 @@
-import type { SongDetail } from '@/features/songs/detail-queries'
+import {
+  selectedSongVideo,
+  videoThumbnail,
+  type SongDetail,
+} from '@/features/songs/detail-queries'
 import { Artwork } from '@/shared/ui/artwork'
 import { externalUrl, youtubeIdValid } from '../format'
 
 export function SongVideo({ detail }: { detail: SongDetail }) {
-  const { representativeVideo: video, song } = detail
+  const { song } = detail
+  const video = selectedSongVideo(detail)
+  const thumbnail = videoThumbnail(detail, video)
   const validId = youtubeIdValid(video.youtubeId)
   const href = validId
     ? `https://www.youtube.com/watch?v=${video.youtubeId}`
@@ -11,7 +17,7 @@ export function SongVideo({ detail }: { detail: SongDetail }) {
   return (
     <div className="relative isolate overflow-hidden bg-night px-4 py-5 md:px-8 md:py-8">
       <Artwork
-        src={song.thumbnailUrl}
+        src={thumbnail}
         fallbackText=""
         className="pointer-events-none absolute -inset-12 -z-20 h-[calc(100%+96px)] w-[calc(100%+96px)] blur-[20px]"
       />
@@ -29,7 +35,7 @@ export function SongVideo({ detail }: { detail: SongDetail }) {
             />
           ) : (
             <Artwork
-              src={song.thumbnailUrl}
+              src={thumbnail}
               className="absolute inset-0 size-full rounded-2xl"
             />
           )}
