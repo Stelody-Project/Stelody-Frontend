@@ -23,6 +23,7 @@ export const memberDetailOptions = (id: string) =>
 type MemberSongPage = Omit<SongPage, 'items'> & {
   items: (SongPage['items'][number] & {
     videoVersion?: '3D' | 'STANDARD'
+    threeDYoutubeId?: string | null
   })[]
 }
 

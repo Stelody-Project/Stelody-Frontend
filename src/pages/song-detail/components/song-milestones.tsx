@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  selectedSongVideo,
   songMilestonesOptions,
   type SongDetail,
 } from '@/features/songs/detail-queries'
@@ -29,14 +30,20 @@ const day = (value: string) => {
 export function SongMilestones({ detail }: { detail: SongDetail }) {
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [opened, setOpened] = useState(false)
   const id = useId()
-  const { song, representativeVideo } = detail
+  const { song } = detail
+  const video = selectedSongVideo(detail)
+  const viewCount = detail.selectedVideo
+    ? (video.viewCount ?? null)
+    : song.viewCount
+  const options = songMilestonesOptions(song.id, video.youtubeId)
   const query = useInfiniteQuery({
-    ...songMilestonesOptions(song.id, representativeVideo.id),
+    ...options,
     enabled: open,
   })
   const pages = query.data?.pages ?? []
-  const mismatch = pages.some((page) => page.videoId !== representativeVideo.id)
+  const mismatch = pages.some((page) => page.videoId !== video.id)
   const changed =
     mismatch ||
     (query.error instanceof ApiError &&
@@ -51,9 +58,7 @@ export function SongMilestones({ detail }: { detail: SongDetail }) {
         ).values(),
       ]
   const target =
-    song.viewCount === null
-      ? null
-      : (Math.floor(song.viewCount / 100000) + 1) * 100000
+    viewCount === null ? null : (Math.floor(viewCount / 100000) + 1) * 100000
   return (
     <section
       aria-label="조회수 달성 기록"
@@ -63,33 +68,31 @@ export function SongMilestones({ detail }: { detail: SongDetail }) {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="text-[13px] font-bold md:text-xl">
             현재 조회수{' '}
-            {song.viewCount === null
-              ? '미수집'
-              : `${number.format(song.viewCount)}회`}
+            {viewCount === null ? '미수집' : `${number.format(viewCount)}회`}
           </p>
-          {target !== null && song.viewCount !== null && (
+          {target !== null && viewCount !== null && (
             <p className="flex flex-wrap items-baseline gap-2 text-xs md:text-base">
               <span>{number.format(target / 10000)}만 회까지</span>
               <strong className="milestone-accent text-[15px] md:text-2xl">
-                {number.format(target - song.viewCount)}회 남았어요
+                {number.format(target - viewCount)}회 남았어요
               </strong>
             </p>
           )}
         </div>
-        {target !== null && song.viewCount !== null && (
+        {target !== null && viewCount !== null && (
           <>
             <div
               role="progressbar"
               aria-label="다음 조회수 목표"
               aria-valuemin={target - 100000}
               aria-valuemax={target}
-              aria-valuenow={song.viewCount}
+              aria-valuenow={viewCount}
               className="milestone-track mt-3 h-[9px] overflow-hidden rounded-full md:mt-5 md:h-2.5"
             >
               <div
                 className="milestone-fill h-full rounded-full"
                 style={{
-                  width: `${Math.min(100, ((song.viewCount - (target - 100000)) / 100000) * 100)}%`,
+                  width: `${Math.min(100, ((viewCount - (target - 100000)) / 100000) * 100)}%`,
                 }}
               />
             </div>
@@ -104,7 +107,20 @@ export function SongMilestones({ detail }: { detail: SongDetail }) {
         type="button"
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          if (!opened) {
+            client.setQueryData(
+              options.queryKey,
+              (cached) =>
+                cached && {
+                  pages: cached.pages.slice(0, 1),
+                  pageParams: cached.pageParams.slice(0, 1),
+                },
+            )
+            setOpened(true)
+          }
+          setOpen(!open)
+        }}
         className="milestone-divider flex cursor-pointer min-h-11 w-full items-center justify-between gap-3 border-t px-4 py-2.5 text-left md:px-6"
       >
         <span className="text-sm font-bold md:text-base">달성 기록</span>
@@ -139,10 +155,7 @@ export function SongMilestones({ detail }: { detail: SongDetail }) {
                         q.queryKey.length === 3,
                     })
                     void client.resetQueries({
-                      queryKey: songMilestonesOptions(
-                        song.id,
-                        representativeVideo.id,
-                      ).queryKey,
+                      queryKey: options.queryKey,
                       exact: true,
                     })
                   }}
