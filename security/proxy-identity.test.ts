@@ -1,12 +1,15 @@
-import { next } from '@vercel/functions'
+import { rewrite } from '@vercel/functions'
 import { createHmac } from 'node:crypto'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import middleware, { identityHeadersFor } from '../middleware'
 
 vi.mock('@vercel/functions', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@vercel/functions')>()
-  return { ...actual, next: vi.fn(actual.next) }
+  return { ...actual, rewrite: vi.fn(actual.rewrite) }
 })
+
+const backend = 'https://backend.example.test'
+beforeEach(() => vi.stubEnv('BACKEND_ORIGIN', backend))
 
 const key = Buffer.alloc(32, 7).toString('base64')
 const request = (ip = '203.0.113.7') =>
@@ -23,7 +26,7 @@ describe('trusted proxy identity', () => {
   afterEach(() => {
     vi.unstubAllEnvs()
     vi.restoreAllMocks()
-    vi.mocked(next).mockClear()
+    vi.mocked(rewrite).mockClear()
   })
   it('returns the ordinary problem contract without a configured runtime key', async () => {
     vi.stubEnv('PROXY_IDENTITY_SECRET', '')
@@ -59,11 +62,24 @@ describe('trusted proxy identity', () => {
   it('fails closed without a valid key', async () => {
     await expect(identityHeadersFor(request(), '')).rejects.toThrow()
   })
+  it('fails closed without a backend origin even for requests without a signature', async () => {
+    vi.stubEnv('BACKEND_ORIGIN', '')
+    const response = await middleware(
+      new Request('https://stelody.fans/api/v1/auth/callback/google'),
+    )
+    expect(response.status).toBe(503)
+    expect(await response.json()).toMatchObject({
+      stageCode: 'PROXY_IDENTITY_ORIGIN_CONFIG',
+    })
+    expect(rewrite).not.toHaveBeenCalled()
+  })
   it('does not require a signing key for OAuth callbacks', async () => {
     const response = await middleware(
       new Request('https://stelody.fans/api/v1/auth/callback/google'),
     )
-    expect(response.headers.get('x-middleware-next')).toBe('1')
+    expect(response.headers.get('x-middleware-rewrite')).toBe(
+      `${backend}/api/v1/auth/callback/google`,
+    )
   })
 })
 
@@ -112,25 +128,27 @@ describe('runtime failure stages', () => {
     },
   )
 
-  it('reports next failures without exposing the signed headers', async () => {
+  it('reports rewrite failures without exposing the signed headers', async () => {
     vi.stubEnv('PROXY_IDENTITY_SECRET', key)
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.mocked(next).mockImplementationOnce(() => {
+    vi.mocked(rewrite).mockImplementationOnce(() => {
       throw new Error('sensitive request')
     })
     const response = await middleware(request())
     expect(await response.json()).toMatchObject({
-      stageCode: 'PROXY_IDENTITY_NEXT',
+      stageCode: 'PROXY_IDENTITY_REWRITE',
     })
-    expect(log.mock.calls).toEqual([['PROXY_IDENTITY_NEXT']])
+    expect(log.mock.calls).toEqual([['PROXY_IDENTITY_REWRITE']])
   })
 
   it.each(['203.0.113.7', '2001:db8::1'])(
-    'passes valid IPv4/IPv6 identity through next',
+    'passes valid IPv4/IPv6 identity through rewrite',
     async (ip) => {
       vi.stubEnv('PROXY_IDENTITY_SECRET', key)
       const response = await middleware(request(ip))
-      expect(response.headers.get('x-middleware-next')).toBe('1')
+      expect(response.headers.get('x-middleware-rewrite')).toBe(
+        `${backend}/api/v1/songs?size=20`,
+      )
       expect(
         response.headers.get('x-middleware-request-x-stelody-client-ip'),
       ).toBe(ip)

@@ -1,4 +1,4 @@
-import { next } from '@vercel/functions'
+import { rewrite } from '@vercel/functions'
 
 export const config = { matcher: '/api/:path*' }
 
@@ -48,7 +48,8 @@ type IdentityStage =
   | 'HMAC_IMPORT'
   | 'HMAC_SIGN'
   | 'REQUEST_HEADERS'
-  | 'NEXT'
+  | 'ORIGIN_CONFIG'
+  | 'REWRITE'
   | 'UNEXPECTED'
 
 class IdentityFailure extends Error {
@@ -114,17 +115,37 @@ export async function identityHeadersFor(
 }
 
 export default async function middleware(request: Request): Promise<Response> {
-  if (request.method !== 'GET' || !limited(new URL(request.url).pathname)) {
-    const headers = new Headers(request.headers)
-    for (const name of identityHeaders) headers.delete(name)
-    return next({ request: { headers } })
-  }
+  const incoming = new URL(request.url)
   try {
-    const headers = await identityHeadersFor(
-      request,
-      process.env.PROXY_IDENTITY_SECRET ?? '',
+    const signed = request.method === 'GET' && limited(incoming.pathname)
+    const headers = signed
+      ? await identityHeadersFor(
+          request,
+          process.env.PROXY_IDENTITY_SECRET ?? '',
+        )
+      : new Headers(request.headers)
+    if (!signed) {
+      for (const name of identityHeaders) headers.delete(name)
+    }
+    const destination = await atStage('ORIGIN_CONFIG', () => {
+      const origin = new URL(process.env.BACKEND_ORIGIN ?? '')
+      if (
+        origin.protocol !== 'https:' ||
+        origin.username ||
+        origin.password ||
+        origin.pathname !== '/' ||
+        origin.search ||
+        origin.hash ||
+        origin.origin === incoming.origin
+      )
+        throw new Error('Invalid backend origin')
+      origin.pathname = incoming.pathname
+      origin.search = incoming.search
+      return origin
+    })
+    return await atStage('REWRITE', () =>
+      rewrite(destination, { request: { headers } }),
     )
-    return await atStage('NEXT', () => next({ request: { headers } }))
   } catch (error) {
     const stage = error instanceof IdentityFailure ? error.stage : 'UNEXPECTED'
     // Log only a fixed code. Never log errors, headers, IPs, keys or signatures.
