@@ -1,4 +1,4 @@
-import './app/sentry'
+import './app/monitoring/sentry'
 import { reactErrorHandler } from '@sentry/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

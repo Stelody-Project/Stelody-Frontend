@@ -1,9 +1,9 @@
-import { playlistPath } from '@/features/playlists/playlist-path'
+import { playlistPath } from '@/entities/playlist'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { sessionOptions } from '@/features/auth/session'
-import { PlaylistNameForm } from '@/features/playlists/playlist-name-form'
-import { PlaylistFormLayout } from './components/playlist-form-layout'
+import { sessionOptions } from '@/shared/auth/session'
+import { PlaylistNameForm } from '@/features/save-song'
+import { PlaylistFormLayout } from './ui/playlist-form-layout'
 
 export function PlaylistCreatePage() {
   const session = useQuery({ ...sessionOptions, refetchOnMount: false })

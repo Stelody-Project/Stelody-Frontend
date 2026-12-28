@@ -1,0 +1,61 @@
+import { songPath } from '@/entities/song'
+import { Link } from 'react-router'
+import { useMemberDirectory } from '@/entities/member'
+import type { Song } from '@/entities/song'
+import { participantLabel } from '@/entities/song'
+import { Artwork } from '@/shared/ui/artwork'
+import { ScrollingText } from '@/shared/ui/scrolling-text'
+
+export const homeGrid =
+  'grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-6 lg:gap-x-8'
+
+export function HomeSongGrid({ songs }: { songs: readonly Song[] }) {
+  const members = useMemberDirectory(
+    songs.some((song) => song.participants.length >= 2),
+  )
+  return (
+    <div className={homeGrid}>
+      {songs.map((song) => (
+        <article key={song.id} className="min-w-0">
+          <Link
+            to={songPath(song)}
+            aria-label={`${song.title} 상세 보기`}
+            className="grid gap-2 rounded-lg"
+          >
+            <div className="relative">
+              <Artwork
+                src={song.thumbnailUrl}
+                className="aspect-video w-full rounded-lg"
+              />
+              <span
+                className={`absolute top-2 right-2 rounded-lg px-3 py-1 text-xs ${song.type === 'ORIGINAL' ? 'bg-tint text-brand' : 'bg-surface text-ink'}`}
+              >
+                {song.type === 'ORIGINAL' ? '오리지널' : '커버'}
+              </span>
+            </div>
+            <h3 className="min-w-0 text-sm" title={song.title}>
+              <ScrollingText>{song.title}</ScrollingText>
+            </h3>
+            <p className="min-w-0 text-xs text-muted">
+              <ScrollingText>{participantLabel(song, members)}</ScrollingText>
+            </p>
+          </Link>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+export function HomeSongSkeleton() {
+  return (
+    <div role="status" aria-label="노래 불러오는 중" className={homeGrid}>
+      {Array.from({ length: 6 }, (_, index) => (
+        <div key={index} aria-hidden="true" className="grid gap-2">
+          <div className="aspect-video rounded-lg bg-line" />
+          <div className="h-[21px] w-3/4 rounded bg-line" />
+          <div className="h-[18px] w-1/2 rounded bg-line" />
+        </div>
+      ))}
+    </div>
+  )
+}

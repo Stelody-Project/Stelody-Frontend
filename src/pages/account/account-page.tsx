@@ -1,15 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { sessionOptions } from '@/features/auth/session'
-import { LoginLink } from '@/features/auth/login-navigation'
-import { accountPath, withdrawalPath } from '@/features/account/api'
+import { sessionOptions } from '@/shared/auth/session'
+import { LoginLink } from '@/features/login'
+import { accountPath, withdrawalPath } from '@/shared/routing/account-paths'
 import { Button } from '@/shared/ui/button'
 import {
   AccountEmail,
   AccountLayout,
   AccountSkeleton,
-} from './components/account-layout'
-import { AccountYouTubeConnection } from './components/account-youtube-connection'
+} from './ui/account-layout'
+import { AccountYouTubeConnection } from './ui/account-youtube-connection'
 
 export function AccountPage() {
   const session = useQuery(sessionOptions)

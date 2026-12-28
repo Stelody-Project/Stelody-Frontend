@@ -1,27 +1,27 @@
-import { playlistPath } from '@/features/playlists/playlist-path'
+import { playlistPath } from '@/entities/playlist'
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { z } from 'zod'
-import { sessionOptions } from '@/features/auth/session'
-import { playlistNameSchema, type Playlist } from '@/features/playlists/api'
+import { sessionOptions } from '@/shared/auth/session'
+import { playlistNameSchema, type Playlist } from '@/entities/playlist'
 import {
   isUncertainPlaylistWrite,
   playlistDetailOptions,
   playlistErrorMessage,
-} from '@/features/playlists/queries'
-import { usePlaylistManagement } from '@/features/playlists/use-playlist-management'
+} from '@/entities/playlist'
+import { usePlaylistManagement } from './model/use-playlist-management'
 import { ApiError } from '@/shared/api/errors'
 import { Button } from '@/shared/ui/button'
 import { TextField } from '@/shared/ui/input'
 import { PageState } from '@/shared/ui/page-state'
-import { PlaylistFormLayout } from './components/playlist-form-layout'
+import { PlaylistFormLayout } from './ui/playlist-form-layout'
 import { useToast } from '@/shared/ui/toast-context'
-import { PlaylistLoading } from './components/playlist-loading'
+import { PlaylistLoading } from './ui/playlist-loading'
 import {
   PlaylistAddress,
   PlaylistCanonicalAddress,
-} from '@/features/playlists/playlist-address'
+} from '@/widgets/playlist-address'
 
 export function PlaylistRenamePage() {
   const { playlistId = '' } = useParams()
