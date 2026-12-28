@@ -63,8 +63,8 @@ export default defineConfig(({ mode }) => {
     },
     test: {
       environment: 'jsdom',
-      setupFiles: ['./src/test/setup.ts'],
-      include: ['src/**/*.test.{ts,tsx}', 'security/**/*.test.ts'],
+      setupFiles: ['./src/shared/tests/setup.ts'],
+      include: ['src/**/*.test.{ts,tsx}'],
       clearMocks: true,
     },
   }

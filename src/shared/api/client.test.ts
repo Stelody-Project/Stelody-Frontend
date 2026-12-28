@@ -1,6 +1,6 @@
 import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { server } from '@/test/server'
+import { server } from '@/shared/tests/server'
 import { createApiClient } from './client'
 import { ApiError, ApiResponseError } from './errors'
 

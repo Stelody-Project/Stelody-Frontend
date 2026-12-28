@@ -4,33 +4,30 @@ import { useLocation, useNavigate } from 'react-router'
 import { apiClient } from '@/shared/api/client'
 import { ApiError } from '@/shared/api/errors'
 import { Button } from '@/shared/ui/button'
-import { endLocalSession, sessionOptions } from '@/features/auth/session'
-import { isConfirmed, prepareWithdrawal } from '@/features/account/api'
+import { endLocalSession, sessionOptions } from '@/shared/auth/session'
+import { isConfirmed, prepareWithdrawal } from './api/withdrawal'
 import {
   clearWithdrawalReceipt,
   readWithdrawalReceipt,
   saveWithdrawalReceipt,
   type StoredWithdrawal,
-} from '@/features/account/withdrawal-receipt'
-import {
-  useAccountActions,
-  withdrawalConfirmationOptions,
-} from '@/features/account/queries'
+} from './model/withdrawal-receipt'
+import { useAccountActions, withdrawalConfirmationOptions } from './api/queries'
 import {
   cleanReauthenticationReturn,
   readReauthenticationError,
   readReauthenticationResult,
-} from '@/features/account/oauth-result'
-import { getActiveExport, exportPath } from '@/features/youtube-export/api'
-import { getYouTubeConnection } from '@/features/youtube/api'
+} from './model/oauth-result'
+import { getActiveExport, exportPath } from '@/entities/youtube-export'
+import { getYouTubeConnection } from '@/features/connect-youtube'
 import {
   AccountCard,
   AccountLayout,
   AccountSkeleton,
-} from './components/account-layout'
-import { WithdrawalPanel } from './components/withdrawal-panel'
-import { WithdrawalOutcome } from './components/withdrawal-outcome'
-import type { WithdrawalView } from './withdrawal-view'
+} from './ui/account-layout'
+import { WithdrawalPanel } from './ui/withdrawal-panel'
+import { WithdrawalOutcome } from './ui/withdrawal-outcome'
+import type { WithdrawalView } from './model/withdrawal-view'
 
 export function WithdrawalPage() {
   const location = useLocation()

@@ -1,27 +1,27 @@
-import { playlistPath } from '@/features/playlists/playlist-path'
+import { playlistPath } from '@/entities/playlist'
 import { Link } from 'react-router'
 import {
   useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { sessionOptions } from '@/features/auth/session'
-import type { Playlist } from '@/features/playlists/api'
+import { sessionOptions } from '@/shared/auth/session'
+import type { Playlist } from '@/entities/playlist'
 import {
   isUncertainPlaylistWrite,
   playlistErrorMessage,
   playlistKeys,
   playlistListOptions,
-} from '@/features/playlists/queries'
-import { PlaylistCover } from '@/features/playlists/playlist-cover'
-import { usePlaylistManagement } from '@/features/playlists/use-playlist-management'
+} from '@/entities/playlist'
+import { PlaylistCover } from '@/entities/playlist'
+import { usePlaylistManagement } from './model/use-playlist-management'
 import { ApiError } from '@/shared/api/errors'
 import { Button } from '@/shared/ui/button'
 import { PageState } from '@/shared/ui/page-state'
 import { StatePanel } from '@/shared/ui/state-panel'
 import { useToast } from '@/shared/ui/toast-context'
-import { LibraryDeleteButton } from '@/pages/favorites/components/library-delete-button'
-import { LibraryPage } from '@/pages/favorites/components/library-page'
+import { LibraryDeleteButton } from '@/widgets/library-layout'
+import { LibraryPage } from '@/widgets/library-layout'
 
 export function PlaylistsPage() {
   const session = useQuery({ ...sessionOptions, refetchOnMount: false })

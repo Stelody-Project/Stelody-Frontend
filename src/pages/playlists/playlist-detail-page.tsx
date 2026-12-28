@@ -1,16 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router'
 import { z } from 'zod'
-import { sessionOptions } from '@/features/auth/session'
-import { playlistEditorOptions } from '@/features/playlists/queries'
+import { sessionOptions } from '@/shared/auth/session'
+import { playlistEditorOptions } from '@/entities/playlist'
 import { ApiError } from '@/shared/api/errors'
 import { PageState } from '@/shared/ui/page-state'
-import { PlaylistLoading } from './components/playlist-loading'
-import { PlaylistEditor } from './components/playlist-editor'
+import { PlaylistLoading } from './ui/playlist-loading'
+import { PlaylistEditor } from './ui/playlist-editor'
 import {
   PlaylistAddress,
   PlaylistCanonicalAddress,
-} from '@/features/playlists/playlist-address'
+} from '@/widgets/playlist-address'
 
 export function PlaylistDetailPage() {
   const { playlistId = '' } = useParams()

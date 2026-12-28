@@ -1,4 +1,4 @@
-import type { components, paths } from './generated/schema'
+import type { components, paths } from './generated/schema.d'
 
 export type ApiPaths = paths
 export type ApiSchemas = components['schemas']

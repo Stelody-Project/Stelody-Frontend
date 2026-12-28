@@ -1,0 +1,145 @@
+import { createBrowserRouter, type RouteObject } from 'react-router'
+import { HomePage } from '@/pages/home'
+import { NotFoundPage } from '@/pages/not-found'
+import { SongCatalogPage } from '@/pages/song-catalog'
+import { StatePanel } from '@/shared/ui/state-panel'
+import { SiteLayout } from '@/widgets/site-layout'
+import { AuthGate } from '@/app/routing/auth-gate'
+import { RouteErrorPage } from '@/pages/error'
+
+function withErrorScreens(routes: RouteObject[]): RouteObject[] {
+  return routes.map((route) => ({ ...route, errorElement: <RouteErrorPage /> }))
+}
+
+export const router = createBrowserRouter([
+  {
+    element: <SiteLayout />,
+    HydrateFallback: () => <StatePanel title="화면 불러오는 중…" />,
+    children: withErrorScreens([
+      { path: '/', element: <HomePage /> },
+      {
+        path: '/privacy',
+        lazy: async () => ({
+          Component: (await import('@/pages/legal')).PrivacyPolicyPage,
+        }),
+      },
+      {
+        path: '/terms',
+        lazy: async () => ({
+          Component: (await import('@/pages/legal')).TermsOfServicePage,
+        }),
+      },
+      { path: '/songs', element: <SongCatalogPage /> },
+      {
+        path: '/songs/:songId',
+        lazy: async () => {
+          const { SongDetailPage } = await import('@/pages/song-detail')
+          return { Component: SongDetailPage }
+        },
+      },
+      {
+        path: '/members/:memberId',
+        lazy: async () => {
+          const { MemberDetailPage } = await import('@/pages/member-detail')
+          return { Component: MemberDetailPage }
+        },
+      },
+      {
+        path: '/search',
+        lazy: async () => {
+          const { SearchPage } = await import('@/pages/search')
+          return { Component: SearchPage }
+        },
+      },
+      {
+        path: '/members',
+        lazy: async () => {
+          const { MemberListPage } = await import('@/pages/members')
+          return { Component: MemberListPage }
+        },
+      },
+      {
+        element: <AuthGate />,
+        children: [
+          {
+            path: '/library/playlists/:playlistId/youtube-export',
+            lazy: async () => {
+              const { YouTubeExportPage } =
+                await import('@/pages/youtube-export')
+              return { Component: YouTubeExportPage }
+            },
+          },
+          {
+            path: '/library/youtube',
+            lazy: async () => {
+              const { YouTubeConnectionPage } = await import('@/pages/youtube')
+              return { Component: YouTubeConnectionPage }
+            },
+          },
+          {
+            path: '/library',
+            lazy: async () => {
+              const { FavoritesPage } = await import('@/pages/favorites')
+              return { Component: FavoritesPage }
+            },
+          },
+          {
+            path: '/library/playlists',
+            lazy: async () => {
+              const { PlaylistsPage } =
+                await import('@/pages/playlists/playlists-page')
+              return { Component: PlaylistsPage }
+            },
+          },
+          {
+            path: '/library/playlists/new',
+            lazy: async () => {
+              const { PlaylistCreatePage } =
+                await import('@/pages/playlists/playlist-create-page')
+              return { Component: PlaylistCreatePage }
+            },
+          },
+          {
+            path: '/library/playlists/:playlistId/edit',
+            lazy: async () => {
+              const { PlaylistRenamePage } =
+                await import('@/pages/playlists/playlist-rename-page')
+              return { Component: PlaylistRenamePage }
+            },
+          },
+          {
+            path: '/library/playlists/:playlistId',
+            lazy: async () => {
+              const { PlaylistDetailPage } =
+                await import('@/pages/playlists/playlist-detail-page')
+              return { Component: PlaylistDetailPage }
+            },
+          },
+        ],
+      },
+      {
+        path: '/account',
+        lazy: async () => {
+          const { AccountPage } = await import('@/pages/account/account-page')
+          return { Component: AccountPage }
+        },
+      },
+      {
+        path: '/account/withdrawal',
+        lazy: async () => {
+          const { WithdrawalPage } =
+            await import('@/pages/account/withdrawal-page')
+          return { Component: WithdrawalPage }
+        },
+      },
+      {
+        path: '/login',
+        lazy: async () => {
+          const { LoginPage } = await import('@/pages/login')
+          return { Component: LoginPage }
+        },
+      },
+      { id: 'not-found', path: '*', element: <NotFoundPage /> },
+    ]),
+  },
+])
