@@ -1,9 +1,6 @@
-import { useSearchParams } from 'react-router'
 import { Button } from '@/shared/ui/button'
-import {
-  memberSongSelection,
-  readMemberSongFilters,
-} from '../model/song-filters'
+import { memberSongSelection } from '../model/song-filters'
+import { useMemberSongFilters } from '../model/use-member-song-filters'
 import {
   memberCoverButton,
   memberDetailGrid,
@@ -23,8 +20,7 @@ import {
 } from './member-detail-layout'
 
 export function MemberSkeleton() {
-  const [params] = useSearchParams()
-  const filters = readMemberSongFilters(params)
+  const { parsed: filters } = useMemberSongFilters()
   const showCoverFilters =
     filters.success && memberSongSelection(filters.data).activeType === 'COVER'
 

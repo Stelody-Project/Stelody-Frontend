@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { memberSongsOptions } from '../api/queries'
 import { useMemberDirectory } from '@/entities/member'
 import {
   defaultMemberSongFilters,
   memberSongParams,
   memberSongSelection,
-  readMemberSongFilters,
   type MemberSongFilters,
 } from '../model/song-filters'
 import { participantLabel } from '@/entities/song'
@@ -29,6 +28,7 @@ import {
   memberSongTypes,
   memberSongsPanel,
 } from './member-detail-layout'
+import { useMemberSongFilters } from '../model/use-member-song-filters'
 import { MemberSongListSkeleton } from './member-skeleton'
 
 function useMemberSongsQuery(
@@ -43,8 +43,7 @@ function useMemberSongsQuery(
 }
 
 export function MemberSongs({ memberId }: { memberId: string }) {
-  const [params, setParams] = useSearchParams()
-  const parsed = readMemberSongFilters(params)
+  const { parsed, update } = useMemberSongFilters(true)
   const filters = parsed.success ? parsed.data : defaultMemberSongFilters
   const { activeType, participation } = memberSongSelection(filters)
   const selectedFilters =
@@ -55,14 +54,10 @@ export function MemberSongs({ memberId }: { memberId: string }) {
     return (
       <StatePanel
         title="곡 조회 조건이 올바르지 않습니다"
-        onRetry={() =>
-          setParams(new URLSearchParams(), { preventScrollReset: true })
-        }
+        onRetry={() => update(defaultMemberSongFilters)}
       />
     )
   }
-  const update = (next: MemberSongFilters) =>
-    setParams(memberSongParams(next), { preventScrollReset: true })
   return (
     <section
       aria-label="멤버 곡 목록"
