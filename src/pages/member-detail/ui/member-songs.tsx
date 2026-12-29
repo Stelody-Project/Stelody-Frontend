@@ -96,7 +96,7 @@ export function MemberSongs({ memberId }: { memberId: string }) {
             <Button
               key={value}
               aria-pressed={selected}
-              className={`${memberSongTypeButton} ${selected ? 'border-transparent bg-tint text-brand' : 'border border-line bg-bg text-muted'}`}
+              className={`${memberSongTypeButton} cursor-pointer ${selected ? 'border-transparent bg-tint text-brand' : 'border border-line bg-bg text-muted'}`}
               onClick={() => update(next)}
             >
               {label}
@@ -119,7 +119,7 @@ export function MemberSongs({ memberId }: { memberId: string }) {
             <Button
               key={value}
               aria-pressed={participation === value}
-              className={`${memberCoverButton} ${participation === value ? 'bg-tint text-brand' : 'border border-line bg-bg text-muted'}`}
+              className={`${memberCoverButton} cursor-pointer ${participation === value ? 'bg-tint text-brand' : 'border border-line bg-bg text-muted'}`}
               onClick={() => {
                 const next = participation === value ? 'ALL' : value
                 update({
@@ -208,6 +208,15 @@ function MemberSongList({
     if (target < loaded) {
       setRequestedPage(target)
       setFailedPage(null)
+      if (target !== page) {
+        window.scrollTo({
+          top: 0,
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)')
+            .matches
+            ? 'instant'
+            : 'smooth',
+        })
+      }
     }
   }
   if (query.isPending) return <MemberSongListSkeleton />
@@ -226,7 +235,7 @@ function MemberSongList({
           <span>참여 멤버</span>
           <span>유형</span>
         </div>
-        <ul className="divide-y divide-line">
+        <ul className="home-section-enter divide-y divide-line">
           {songs.map((song) => {
             const isThreeD =
               song.videoVersion === '3D' || filters.videoVersion === '3D'
@@ -284,7 +293,7 @@ function MemberSongList({
           })}
         </ul>
       </div>
-      <p role="status" className="text-center text-xs text-muted">
+      <p role="status" className="sr-only">
         {page * memberSongPageSize + 1}–
         {page * memberSongPageSize + songs.length} / 전체{' '}
         {total.toLocaleString('ko-KR')}곡
@@ -296,7 +305,7 @@ function MemberSongList({
         >
           <Button
             size="icon"
-            className="size-9 rounded-lg"
+            className="size-9 cursor-pointer rounded-lg disabled:cursor-not-allowed"
             aria-label="이전 페이지"
             disabled={page === 0 || loadingPage}
             onClick={() => void selectPage(page - 1)}
@@ -310,7 +319,7 @@ function MemberSongList({
                 key={target}
                 size="icon"
                 variant={page === target ? 'primary' : 'secondary'}
-                className="size-9 rounded-lg"
+                className="size-9 cursor-pointer rounded-lg disabled:cursor-not-allowed"
                 aria-label={`${target + 1} 페이지`}
                 aria-current={page === target ? 'page' : undefined}
                 disabled={loadingPage}
@@ -322,7 +331,7 @@ function MemberSongList({
           })}
           <Button
             size="icon"
-            className="size-9 rounded-lg"
+            className="size-9 cursor-pointer rounded-lg disabled:cursor-not-allowed"
             aria-label="다음 페이지"
             disabled={page >= pageCount - 1 || loadingPage}
             onClick={() => void selectPage(page + 1)}
