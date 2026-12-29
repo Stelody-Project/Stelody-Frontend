@@ -6,6 +6,11 @@ import { Artwork } from '@/shared/ui/artwork'
 import youtubeIcon from '@/shared/assets/social/member-youtube.svg'
 import chzzkIcon from '@/shared/assets/social/member-chzzk.svg'
 import xLogo from '@/shared/assets/social/member-x.svg'
+import {
+  memberProfileArtwork,
+  memberProfileCard,
+  memberProfileCounts,
+} from './member-detail-layout'
 
 export function MemberProfile({ detail }: { detail: MemberDetail }) {
   const { member, channels } = detail
@@ -26,12 +31,12 @@ export function MemberProfile({ detail }: { detail: MemberDetail }) {
   return (
     <section
       aria-labelledby="member-name"
-      className="home-section-enter flex min-w-0 flex-col items-center gap-3.5 rounded-[20px] border border-[#e6e8f0] bg-bg [[data-theme=dark]_&]:border-[#393c4f] [[data-theme=dark]_&]:bg-[#1d1f2c] px-5 py-[22px] text-center lg:items-start lg:gap-[18px] lg:pt-5 lg:text-left"
+      className={`home-section-enter ${memberProfileCard}`}
     >
       <Artwork
         src={member.profileImageUrl}
         avatar
-        className="size-28 rounded-full lg:aspect-square lg:h-auto lg:w-full lg:rounded-2xl"
+        className={memberProfileArtwork}
       />
       <div className="flex w-full min-w-0 flex-col gap-1">
         {(member.activityStatus === 'GRADUATED' || member.unitName) && (
@@ -83,10 +88,7 @@ export function MemberProfile({ detail }: { detail: MemberDetail }) {
           </div>
         )}
       </div>
-      <dl
-        aria-label="공개 곡 수"
-        className="grid w-full grid-cols-3 gap-1 border-t border-line pt-3 text-center"
-      >
+      <dl aria-label="공개 곡 수" className={memberProfileCounts}>
         {(
           [
             ['오리지널', member.songCounts.originals],

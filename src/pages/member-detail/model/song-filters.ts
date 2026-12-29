@@ -52,6 +52,15 @@ export const readMemberSongFilters = (params: URLSearchParams) =>
     sort: params.get('sort') ?? 'LATEST',
   })
 
+export function memberSongSelection(filters: MemberSongFilters) {
+  const participation =
+    filters.participation ?? (filters.multipleParticipants ? 'MULTIPLE' : 'ALL')
+  const activeType =
+    filters.videoVersion ??
+    (participation !== 'ALL' && filters.type === 'ALL' ? 'COVER' : filters.type)
+  return { participation, activeType }
+}
+
 export function memberSongParams(filters: MemberSongFilters) {
   const params = new URLSearchParams()
   if (filters.videoVersion) params.set('videoVersion', filters.videoVersion)
