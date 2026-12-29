@@ -9,6 +9,7 @@ import { MemberProfile } from './member-profile'
 import { MemberSkeleton } from './member-skeleton'
 import { MemberState } from './member-state'
 import { MemberSongs } from './member-songs'
+import { memberDetailGrid } from './member-detail-layout'
 
 export function MemberDetailPage() {
   const { memberId = '' } = useParams()
@@ -66,7 +67,7 @@ export function MemberDetailPage() {
                 onRetry={() => void query.refetch()}
               />
             )}
-            <div className="grid min-w-0 items-start gap-7 lg:grid-cols-[272px_minmax(0,1fr)] lg:gap-8">
+            <div className={memberDetailGrid}>
               <MemberProfile detail={query.data} />
               <MemberSongs
                 key={query.data.member.id}

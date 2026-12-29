@@ -444,9 +444,31 @@ test('멤버 상세와 곡 목록은 각각 로딩하고 곡 오류에서도 프
   })
   try {
     await page.goto(`/members/${member.id}`)
-    await expect(
-      page.getByRole('status', { name: '멤버 상세 불러오는 중' }),
-    ).toBeVisible()
+    const detailLoading = page.getByRole('status', {
+      name: '멤버 상세 불러오는 중',
+    })
+    await expect(detailLoading).toBeVisible()
+    const [profileColumn, songsColumn] = await detailLoading.evaluate(
+      (element) =>
+        Array.from(element.children, (child) => {
+          const { x, width } = child.getBoundingClientRect()
+          return { x, width }
+        }),
+    )
+    const isPulsing = () =>
+      detailLoading.evaluate((element) =>
+        element
+          .getAnimations({ subtree: true })
+          .some(
+            (animation) =>
+              animation instanceof CSSAnimation &&
+              animation.animationName === 'pulse',
+          ),
+      )
+    await expect.poll(isPulsing).toBe(true)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect.poll(isPulsing).toBe(false)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     releaseDetail()
     await expect(
       page.getByRole('heading', { name: member.name, exact: true }),
@@ -455,9 +477,20 @@ test('멤버 상세와 곡 목록은 각각 로딩하고 곡 오류에서도 프
       name: '멤버 곡 목록',
       exact: true,
     })
-    await expect(
-      section.getByRole('status', { name: '노래 불러오는 중' }),
-    ).toBeVisible()
+    const profile = page.getByRole('region', { name: member.name, exact: true })
+    await expect(profile).toBeVisible()
+    const columnBounds = (element: Element) => {
+      const { x, width } = element.getBoundingClientRect()
+      return { x, width }
+    }
+    expect(await profile.evaluate(columnBounds)).toEqual(profileColumn)
+    expect(await section.evaluate(columnBounds)).toEqual(songsColumn)
+
+    const songsLoading = section.getByRole('status', {
+      name: '노래 불러오는 중',
+    })
+    await expect(songsLoading).toBeVisible()
+    await expect(songsLoading.locator('li')).toHaveCount(10)
     releaseSongs()
     await expect(
       section.getByText('노래를 불러오지 못했어요', { exact: true }),

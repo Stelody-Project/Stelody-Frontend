@@ -1,5 +1,6 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import { HomePage } from '@/pages/home'
+import { MemberDetailPage } from '@/pages/member-detail'
 import { NotFoundPage } from '@/pages/not-found'
 import { SongCatalogPage } from '@/pages/song-catalog'
 import { StatePanel } from '@/shared/ui/state-panel'
@@ -37,13 +38,7 @@ export const router = createBrowserRouter([
           return { Component: SongDetailPage }
         },
       },
-      {
-        path: '/members/:memberId',
-        lazy: async () => {
-          const { MemberDetailPage } = await import('@/pages/member-detail')
-          return { Component: MemberDetailPage }
-        },
-      },
+      { path: '/members/:memberId', element: <MemberDetailPage /> },
       {
         path: '/search',
         lazy: async () => {

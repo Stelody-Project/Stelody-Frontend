@@ -6,6 +6,7 @@ import { useMemberDirectory } from '@/entities/member'
 import {
   defaultMemberSongFilters,
   memberSongParams,
+  memberSongSelection,
   readMemberSongFilters,
   type MemberSongFilters,
 } from '../model/song-filters'
@@ -15,14 +16,20 @@ import { ApiError } from '@/shared/api/errors'
 import { Artwork } from '@/shared/ui/artwork'
 import { Button } from '@/shared/ui/button'
 import { StatePanel } from '@/shared/ui/state-panel'
-
-const pageSize = 10
-const types = [
-  ['ALL', '전체'],
-  ['ORIGINAL', '오리지널'],
-  ['COVER', '커버'],
-  ['3D', '3D 라이브'],
-] as const
+import {
+  memberCoverButton,
+  memberSongPageSize,
+  memberSongRow,
+  memberSongTable,
+  memberSongTableHeader,
+  memberSongThumbnail,
+  memberSongTitleCell,
+  memberSongTypeButton,
+  memberSongTypeRow,
+  memberSongTypes,
+  memberSongsPanel,
+} from './member-detail-layout'
+import { MemberSongListSkeleton } from './member-skeleton'
 
 function useMemberSongsQuery(
   memberId: string,
@@ -30,7 +37,7 @@ function useMemberSongsQuery(
   enabled: boolean,
 ) {
   return useInfiniteQuery({
-    ...memberSongsOptions(memberId, filters, pageSize),
+    ...memberSongsOptions(memberId, filters, memberSongPageSize),
     enabled,
   })
 }
@@ -39,11 +46,7 @@ export function MemberSongs({ memberId }: { memberId: string }) {
   const [params, setParams] = useSearchParams()
   const parsed = readMemberSongFilters(params)
   const filters = parsed.success ? parsed.data : defaultMemberSongFilters
-  const participation =
-    filters.participation ?? (filters.multipleParticipants ? 'MULTIPLE' : 'ALL')
-  const activeType =
-    filters.videoVersion ??
-    (participation !== 'ALL' && filters.type === 'ALL' ? 'COVER' : filters.type)
+  const { activeType, participation } = memberSongSelection(filters)
   const selectedFilters =
     activeType === 'COVER' ? { ...filters, type: 'COVER' as const } : filters
   const query = useMemberSongsQuery(memberId, selectedFilters, parsed.success)
@@ -63,14 +66,14 @@ export function MemberSongs({ memberId }: { memberId: string }) {
   return (
     <section
       aria-label="멤버 곡 목록"
-      className="home-section-enter min-w-0 space-y-3.5 lg:space-y-4"
+      className={`home-section-enter ${memberSongsPanel}`}
     >
       <div className="flex flex-wrap items-center gap-2 lg:gap-3">
         <h2
           id="member-songs-title"
           className="text-[23px] font-bold leading-tight lg:text-[28px]"
         >
-          {types.find(([value]) => value === activeType)?.[1]} 곡
+          {memberSongTypes.find(([value]) => value === activeType)?.[1]} 곡
         </h2>
         {total !== undefined && (
           <span className="rounded-lg bg-tint px-2.5 py-1 text-[13px] font-semibold text-brand">
@@ -78,12 +81,8 @@ export function MemberSongs({ memberId }: { memberId: string }) {
           </span>
         )}
       </div>
-      <div
-        role="group"
-        aria-label="참여곡 유형"
-        className="flex flex-wrap gap-1.5 lg:gap-2"
-      >
-        {types.map(([value, label]) => {
+      <div role="group" aria-label="참여곡 유형" className={memberSongTypeRow}>
+        {memberSongTypes.map(([value, label]) => {
           const selected = activeType === value
           const next: MemberSongFilters = {
             sort: filters.sort,
@@ -97,7 +96,7 @@ export function MemberSongs({ memberId }: { memberId: string }) {
             <Button
               key={value}
               aria-pressed={selected}
-              className={`min-h-9 rounded-lg px-2.5 py-2 text-[13px] font-medium lg:min-h-11 lg:px-[18px] ${selected ? 'border-transparent bg-tint text-brand' : 'border border-line bg-bg text-muted'}`}
+              className={`${memberSongTypeButton} ${selected ? 'border-transparent bg-tint text-brand' : 'border border-line bg-bg text-muted'}`}
               onClick={() => update(next)}
             >
               {label}
@@ -120,7 +119,7 @@ export function MemberSongs({ memberId }: { memberId: string }) {
             <Button
               key={value}
               aria-pressed={participation === value}
-              className={`min-h-9 rounded-lg px-3 py-2 text-xs ${participation === value ? 'bg-tint text-brand' : 'border border-line bg-bg text-muted'}`}
+              className={`${memberCoverButton} ${participation === value ? 'bg-tint text-brand' : 'border border-line bg-bg text-muted'}`}
               onClick={() => {
                 const next = participation === value ? 'ALL' : value
                 update({
@@ -159,12 +158,12 @@ function MemberSongList({
   const [loadingPage, setLoadingPage] = useState(false)
   const [failedPage, setFailedPage] = useState<number | null>(null)
   const client = useQueryClient()
-  const options = memberSongsOptions(memberId, filters, pageSize)
+  const options = memberSongsOptions(memberId, filters, memberSongPageSize)
   const pages = query.data?.pages ?? []
   const page = Math.min(requestedPage, Math.max(0, pages.length - 1))
   const songs = pages[page]?.items ?? []
   const total = pages[0]?.totalCount ?? 0
-  const pageCount = Math.ceil(total / pageSize)
+  const pageCount = Math.ceil(total / memberSongPageSize)
   const firstButton = Math.max(0, Math.min(page - 2, pageCount - 5))
   const members = useMemberDirectory(
     songs.some(({ participants }) => participants.length > 1),
@@ -211,26 +210,17 @@ function MemberSongList({
       setFailedPage(null)
     }
   }
-  if (query.isPending)
-    return (
-      <div
-        role="status"
-        aria-label="노래 불러오는 중"
-        className="h-72 rounded-xl bg-surface"
-      />
-    )
+  if (query.isPending) return <MemberSongListSkeleton />
   if (query.isError && !query.data)
     return <StatePanel title="노래를 불러오지 못했어요" onRetry={retry} />
   if (!songs.length)
     return <StatePanel title="조건에 맞는 공개 곡이 없습니다" />
-  const row =
-    'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 px-2.5 lg:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_100px] lg:gap-5 lg:px-4'
   return (
     <>
-      <div className="overflow-hidden rounded-xl border border-line">
+      <div className={memberSongTable}>
         <div
           aria-hidden="true"
-          className={`${row} hidden bg-[#f8f9fd] [[data-theme=dark]_&]:bg-[#202331] py-3 text-[13px] text-muted lg:grid`}
+          className={`${memberSongRow} ${memberSongTableHeader}`}
         >
           <span>곡</span>
           <span>참여 멤버</span>
@@ -255,12 +245,12 @@ function MemberSongList({
                   to={songPath(
                     videoId ? { id: song.id, youtubeId: videoId } : song,
                   )}
-                  className={`${row} py-2.5 transition-colors hover:bg-surface focus-visible:bg-surface`}
+                  className={`${memberSongRow} py-2.5 transition-colors hover:bg-surface focus-visible:bg-surface`}
                 >
-                  <div className="flex min-w-0 items-center gap-2.5 lg:gap-5">
+                  <div className={memberSongTitleCell}>
                     <Artwork
                       src={song.thumbnailUrl}
-                      className="aspect-video w-[94px] rounded-md lg:w-[104px]"
+                      className={memberSongThumbnail}
                     />
                     <div className="min-w-0">
                       <p
@@ -295,7 +285,8 @@ function MemberSongList({
         </ul>
       </div>
       <p role="status" className="text-center text-xs text-muted">
-        {page * pageSize + 1}–{page * pageSize + songs.length} / 전체{' '}
+        {page * memberSongPageSize + 1}–
+        {page * memberSongPageSize + songs.length} / 전체{' '}
         {total.toLocaleString('ko-KR')}곡
       </p>
       {pageCount > 1 && (
