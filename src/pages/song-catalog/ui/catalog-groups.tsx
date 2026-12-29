@@ -2,9 +2,11 @@ import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { uniqueSongs } from '@/entities/song'
-import { CompactSongGrid, CompactSongSkeleton } from '@/widgets/song-grid'
-import { Carousel } from '@/shared/ui/carousel'
-import { useMediaQuery } from '@/shared/lib/use-media-query'
+import {
+  SongRows,
+  SongRowsSkeleton,
+  songListPageSize,
+} from '@/widgets/song-grid'
 import { StatePanel } from '@/shared/ui/state-panel'
 import { Button } from '@/shared/ui/button'
 import { ApiError } from '@/shared/api/errors'
@@ -16,10 +18,10 @@ import {
   type CatalogGrouping,
   type CatalogSort,
 } from '../api/catalog-api'
-import { CatalogLoadMore } from './catalog-list'
+import { CatalogPagination } from './catalog-pagination'
+import { scrollCatalogToTop } from './catalog-scroll'
 import { CatalogExpansion } from '@/shared/ui/catalog-expansion'
 
-const rowGrid = 'grid-cols-2 gap-x-4 md:grid-cols-3 lg:grid-cols-6 md:gap-x-6'
 function GroupSection({
   group,
   groupBy,
@@ -31,15 +33,14 @@ function GroupSection({
   sort: CatalogSort
   onRefresh: () => void
 }) {
-  const [retryVersion, setRetryVersion] = useState(0)
+  const [pendingPage, setPendingPage] = useState<number | null>(null)
+  const [failedPage, setFailedPage] = useState<number | null>(null)
   const client = useQueryClient()
   const options = catalogGroupSongsOptions(groupBy, sort, group)
   const query = useInfiniteQuery(options)
-  const tablet = useMediaQuery('(min-width:768px)')
-  const desktop = useMediaQuery('(min-width:1024px)')
-  const pageSize = desktop ? 6 : tablet ? 3 : 2
+  const pageSize = songListPageSize
   const [expanded, setExpanded] = useState(false)
-  const [position, setPosition] = useState({ size: pageSize, page: 0 })
+  const [position, setPosition] = useState(0)
   const contentId = useId()
   const name =
     groupBy === 'ORIGINAL_ARTIST' && group.id === 'ORIGINAL'
@@ -47,19 +48,20 @@ function GroupSection({
       : group.name
   const songs = uniqueSongs(query.data?.pages ?? [])
   const pageCount = Math.ceil(songs.length / pageSize)
-  const currentPage = Math.min(
-    position.size === pageSize ? position.page : 0,
-    Math.max(0, pageCount - 1),
-  )
+  const currentPage = Math.min(position, Math.max(0, pageCount - 1))
+  const totalPages = query.hasNextPage
+    ? Math.max(
+        pageCount + 1,
+        Math.ceil((query.data?.pages[0]?.totalCount ?? 0) / pageSize),
+      )
+    : pageCount
   const canExpand =
     currentPage < pageCount - 1 || (query.hasNextPage && !query.isError)
   const { hasNextPage, isFetching, isError, fetchNextPage } = query
-  const needsBuffer =
-    currentPage > 0 && songs.length < (currentPage + 4) * pageSize
   useEffect(() => {
-    if ((expanded || needsBuffer) && hasNextPage && !isFetching && !isError)
+    if (expanded && hasNextPage && !isFetching && !isError)
       void fetchNextPage({ cancelRefetch: false })
-  }, [expanded, needsBuffer, hasNextPage, isFetching, isError, fetchNextPage])
+  }, [expanded, hasNextPage, isFetching, isError, fetchNextPage])
   const changed =
     query.error instanceof ApiError &&
     (query.error.code === 'VIEW_PUBLICATION_CHANGED' ||
@@ -79,15 +81,34 @@ function GroupSection({
     }
     return uniqueSongs(data?.pages ?? []).length > targetPage * pageSize
   }
+  async function selectPage(target: number) {
+    if (target === currentPage || pendingPage !== null) return
+    setPendingPage(target)
+    try {
+      if (!(await prepareNextPage(target))) {
+        setFailedPage(target)
+        return
+      }
+      setPosition(target)
+      setFailedPage(null)
+      scrollCatalogToTop()
+    } finally {
+      setPendingPage(null)
+    }
+  }
   const retry = () => {
     if (missing) {
       onRefresh()
       return
     }
     if (changed) {
-      setPosition({ size: pageSize, page: 0 })
-      setRetryVersion((value) => value + 1)
+      setPosition(0)
+      setFailedPage(null)
       void client.resetQueries({ queryKey: options.queryKey, exact: true })
+      return
+    }
+    if (query.isFetchNextPageError && failedPage !== null && !expanded) {
+      void selectPage(failedPage)
       return
     }
     void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())
@@ -130,12 +151,12 @@ function GroupSection({
         {(expanded || canExpand) && (
           <Button
             size="icon"
-            className="shrink-0 border-0 bg-transparent"
+            className="shrink-0 cursor-pointer border-0 bg-transparent"
             aria-label={`${name} 곡 ${expanded ? '접기' : '모두 펼치기'}`}
             aria-expanded={expanded}
             aria-controls={contentId}
             onClick={() => {
-              setPosition({ size: pageSize, page: 0 })
+              setPosition(0)
               setExpanded((value) => !value)
             }}
           >
@@ -165,10 +186,12 @@ function GroupSection({
       >
         <CatalogExpansion>
           {query.isPending ? (
-            <CompactSongSkeleton count={6} className={rowGrid} />
+            <div role="status" aria-label="노래 불러오는 중" aria-busy="true">
+              <SongRowsSkeleton />
+            </div>
           ) : expanded && songs.length > 0 ? (
             <>
-              <CompactSongGrid songs={songs} className={rowGrid} />
+              <SongRows describeLinks songs={songs} />
               {query.isFetching && (
                 <p role="status" className="sr-only">
                   섹션의 곡을 모두 불러오는 중…
@@ -176,38 +199,27 @@ function GroupSection({
               )}
             </>
           ) : songs.length > 0 ? (
-            <Carousel
-              scrollable
-              key={`${pageSize}-${retryVersion}`}
-              label={name}
-              pages={Array.from(
-                { length: Math.ceil(songs.length / pageSize) },
-                (_, index) => (
-                  <CompactSongGrid
-                    key={index}
-                    songs={songs.slice(
-                      index * pageSize,
-                      (index + 1) * pageSize,
-                    )}
-                    className={rowGrid}
-                  />
-                ),
+            <SongRows
+              describeLinks
+              songs={songs.slice(
+                currentPage * pageSize,
+                (currentPage + 1) * pageSize,
               )}
-              hasMore={Boolean(query.hasNextPage) && !query.isError}
-              loadingMore={
-                query.isFetching && songs.length < (currentPage + 2) * pageSize
-              }
-              itemsPerPage={pageSize}
-              itemCount={songs.length}
-              lastPageFull={songs.length % pageSize === 0}
-              onBeforeNext={prepareNextPage}
-              onPageChange={(page) => setPosition({ size: pageSize, page })}
             />
           ) : !query.isError ? (
             <StatePanel title="현재 공개된 곡이 없습니다" onRetry={onRefresh} />
           ) : null}
         </CatalogExpansion>
       </div>
+      {!expanded && (
+        <CatalogPagination
+          page={currentPage}
+          pageCount={totalPages}
+          busy={pendingPage !== null}
+          label={`${name} 곡 목록 페이지`}
+          onSelect={(target) => void selectPage(target)}
+        />
+      )}
       {query.isError && (
         <StatePanel
           title={
@@ -240,18 +252,32 @@ export function GroupedCatalog({
   const options = catalogGroupsOptions(groupBy, sort)
   const query = useInfiniteQuery(options)
   const [epoch, setEpoch] = useState(0)
-  const groups = [
-    ...new Map(
-      query.data?.pages
-        .flatMap((page) => page.items)
-        .map((group) => [group.id, group]) ?? [],
-    ).values(),
-  ]
+  const [requestedPage, setRequestedPage] = useState(0)
+  const [pending, setPending] = useState(false)
+  const pages = query.data?.pages ?? []
+  const page = Math.min(requestedPage, Math.max(0, pages.length - 1))
+  const groups = pages[page]?.items ?? []
+  const groupPageCount = pages.length + Number(query.hasNextPage)
+  async function selectGroupPage(target: number) {
+    if (pending || target === page) return
+    if (target >= pages.length) {
+      setPending(true)
+      try {
+        const result = await query.fetchNextPage({ cancelRefetch: false })
+        if (result.isError || !result.data?.pages[target]?.items.length) return
+      } finally {
+        setPending(false)
+      }
+    }
+    setRequestedPage(target)
+    scrollCatalogToTop()
+  }
   const changed =
     query.error instanceof ApiError &&
     (query.error.code === 'VIEW_PUBLICATION_CHANGED' ||
       query.error.code === 'INVALID_CATALOG_QUERY')
   async function refresh() {
+    setRequestedPage(0)
     client.removeQueries({ queryKey: groupSongsKey(groupBy, sort) })
     await client.resetQueries({ queryKey: options.queryKey, exact: true })
     setEpoch((value) => value + 1)
@@ -266,7 +292,9 @@ export function GroupedCatalog({
   return (
     <>
       {query.isPending ? (
-        <CompactSongSkeleton count={6} className={rowGrid} />
+        <div role="status" aria-label="노래 불러오는 중" aria-busy="true">
+          <SongRowsSkeleton />
+        </div>
       ) : !query.data && query.isError ? (
         <StatePanel title="분류 목록을 불러오지 못했습니다" onRetry={retry} />
       ) : groups.length === 0 ? (
@@ -293,11 +321,12 @@ export function GroupedCatalog({
           onRetry={retry}
         />
       )}
-      <CatalogLoadMore
-        hasMore={Boolean(query.hasNextPage)}
-        loading={query.isFetching}
-        error={query.isError}
-        onLoad={() => void query.fetchNextPage()}
+      <CatalogPagination
+        page={page}
+        pageCount={groupPageCount}
+        busy={pending}
+        label="분류 목록 페이지"
+        onSelect={(target) => void selectGroupPage(target)}
       />
     </>
   )

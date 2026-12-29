@@ -255,7 +255,7 @@ const groupPage = (name: string, id: string, index: number) => ({
   },
 })
 
-test('다음 화면을 미리 받는 중에도 받은 곡은 넘길 수 있고 빠른 스크롤은 같은 요청을 기다린다', async ({
+test('받은 페이지는 바로 이동하고 새 페이지 요청 중 중복 이동을 막는다', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -304,40 +304,16 @@ test('다음 화면을 미리 받는 중에도 받은 곡은 넘길 수 있고 �
       name: '커버 곡 목록',
       exact: true,
     })
-    const scroller = section.getByRole('group', {
-      name: '커버 가로 스크롤',
-      exact: true,
-    })
     const size = page.viewportSize()!.width >= 1024 ? 6 : 2
-    const start = size === 6 ? 1 : 6
-    const width = await scroller.evaluate(
-      (el) => el.clientWidth + Number((el as HTMLElement).dataset.gap ?? 0),
-    )
-    await scroller.hover()
-    await page.mouse.wheel(width * start, 0)
-    await expect.poll(() => calls).toBe(1)
-    await expect
-      .poll(() =>
-        scroller.evaluate(
-          (el, target) => Math.abs(el.scrollLeft - target),
-          width * start,
-        ),
-      )
-      .toBeLessThan(1)
     const next = section.getByRole('button', {
-      name: '커버 다음 곡 보기',
+      name: '다음 페이지',
       exact: true,
     })
-    await expect(next).toBeEnabled()
+    for (let index = 1; index < 18 / size; index++) await next.click()
+    expect(calls).toBe(0)
     await next.click()
-    await expect(
-      section.getByRole('heading', {
-        name: `테스트 노래 ${(start + 1) * size + 1}`,
-        exact: true,
-      }),
-    ).toBeVisible()
-    await scroller.hover()
-    await page.mouse.wheel(width * (18 / size - start - 1), 0)
+    await expect.poll(() => calls).toBe(1)
+    await expect(next).toBeDisabled()
     release()
     await expect(
       section.getByRole('heading', { name: '테스트 노래 19', exact: true }),
@@ -348,7 +324,7 @@ test('다음 화면을 미리 받는 중에도 받은 곡은 넘길 수 있고 �
   }
 })
 
-test('각 섹션은 가로 스크롤로 추가 곡을 불러오고 화살표 이동과 위치를 공유한다', async ({
+test('각 섹션에서 번호로 곡을 넘기고 다른 섹션을 유지한다', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -383,17 +359,11 @@ test('각 섹션은 가로 스크롤로 추가 곡을 불러오고 화살표 이
     name: '커버 곡 목록',
     exact: true,
   })
-  const scroller = section.getByRole('group', {
-    name: '커버 가로 스크롤',
-    exact: true,
-  })
   const pageSize = page.viewportSize()!.width >= 1024 ? 6 : 2
   for (let index = 1; index < Math.ceil(8 / pageSize); index++) {
-    await scroller.hover()
-    const width = await scroller.evaluate(
-      (el) => el.clientWidth + Number((el as HTMLElement).dataset.gap ?? 0),
-    )
-    await page.mouse.wheel(width, 0)
+    await section
+      .getByRole('button', { name: '다음 페이지', exact: true })
+      .click()
     await expect(
       section.getByRole('heading', {
         name: `테스트 노래 ${Math.min(index * pageSize, 40 - pageSize) + 1}`,
@@ -403,17 +373,10 @@ test('각 섹션은 가로 스크롤로 추가 곡을 불러오고 화살표 이
   }
   expect(calls).toBe(1)
   await expect(
-    section.getByRole('button', { name: '커버 다음 곡 보기', exact: true }),
-  ).toHaveCount(0)
-  await expect
-    .poll(() =>
-      scroller.evaluate((el) =>
-        Math.abs(el.scrollLeft - (el.scrollWidth - el.clientWidth)),
-      ),
-    )
-    .toBeLessThan(1)
+    section.getByRole('button', { name: '다음 페이지', exact: true }),
+  ).toBeDisabled()
   await section
-    .getByRole('button', { name: '커버 이전 곡 보기', exact: true })
+    .getByRole('button', { name: '이전 페이지', exact: true })
     .click()
   await expect(
     section.getByRole('heading', {
@@ -502,7 +465,7 @@ test('섹션을 펼치면 전체 곡을 조회하고 오류 후 재개하며 접
   await expect(section.getByRole('article')).toHaveCount(11)
   expect(cursors).toEqual(['COVER-next', 'COVER-next', 'last'])
   await expect(
-    section.getByRole('button', { name: '커버 다음 곡 보기', exact: true }),
+    section.getByRole('button', { name: '다음 페이지', exact: true }),
   ).toHaveCount(0)
   await section
     .getByRole('button', { name: '커버 곡 접기', exact: true })
@@ -511,7 +474,7 @@ test('섹션을 펼치면 전체 곡을 조회하고 오류 후 재개하며 접
   await expect(section.getByRole('article')).toHaveCount(pageSize)
   for (let index = 1; index < Math.ceil(11 / pageSize); index++) {
     await section
-      .getByRole('button', { name: '커버 다음 곡 보기', exact: true })
+      .getByRole('button', { name: '다음 페이지', exact: true })
       .click()
     await expect(
       section.getByRole('heading', {
@@ -522,7 +485,7 @@ test('섹션을 펼치면 전체 곡을 조회하고 오류 후 재개하며 접
   }
   await expect(expand).toHaveCount(0)
   await section
-    .getByRole('button', { name: '커버 이전 곡 보기', exact: true })
+    .getByRole('button', { name: '이전 페이지', exact: true })
     .click()
   await expect(expand).toBeVisible()
   expect(cursors).toHaveLength(3)
@@ -604,9 +567,7 @@ test('원곡 가수별은 오리지널 그룹을 먼저 표시하고 정렬별 �
     })
     const pageSize = page.viewportSize()!.width >= 1024 ? 6 : 2
     for (let i = 0; i < 6 / pageSize; i++)
-      await original
-        .getByRole('button', { name: '스텔라이브 오리지널 다음 곡 보기' })
-        .click()
+      await original.getByRole('button', { name: '다음 페이지' }).click()
     await expect(
       original.getByRole('heading', { name: '테스트 노래 7', exact: true }),
     ).toBeVisible()
@@ -684,19 +645,22 @@ test('각 섹션은 자기 커서만 사용하며 분류 목록과 곡의 추가
   })
   await expect(cover).toBeVisible()
   for (let i = 0; i < 3 && calls.length === 0; i++)
-    await cover.getByRole('button', { name: '가수 B 다음 곡 보기' }).click()
+    await cover.getByRole('button', { name: '다음 페이지' }).click()
   await expect.poll(() => calls.length).toBe(1)
   expect(calls[0]).toContain(
     `/${makeSong(502).id}/songs?${makeSong(502).id}-next`,
   )
-  await page.getByRole('button', { name: '노래 더 보기', exact: true }).click()
+  await page
+    .getByRole('navigation', { name: '분류 목록 페이지' })
+    .getByRole('button', { name: '다음 페이지', exact: true })
+    .click()
   await expect(
     page.getByRole('region', { name: '기타 곡 목록', exact: true }),
   ).toBeVisible()
   expect(calls).toHaveLength(1)
 })
 
-test('추가 조회 경계와 마지막 구간에서도 한 줄을 채우고 이전 구간으로 돌아간다', async ({
+test('추가 조회 경계를 넘기고 마지막 페이지에는 남은 곡만 표시한다', async ({
   page,
 }, info) => {
   for (const width of info.project.name === 'desktop' ? [768, 1440] : [390]) {
@@ -732,20 +696,22 @@ test('추가 조회 경계와 마지막 구간에서도 한 줄을 채우고 이
       exact: true,
     })
     const pageSize = width >= 1024 ? 6 : width >= 768 ? 3 : 2
-    const next = section.getByRole('button', { name: '커버 다음 곡 보기' })
+    const next = section.getByRole('button', { name: '다음 페이지' })
     for (let index = 1; index < Math.ceil(40 / pageSize); index++) {
       await next.click()
       await expect(
         section.getByRole('heading', {
-          name: `테스트 노래 ${Math.min(index * pageSize, 40 - pageSize) + 1}`,
+          name: `테스트 노래 ${index * pageSize + 1}`,
           exact: true,
         }),
       ).toBeVisible()
-      await expect(section.getByRole('article')).toHaveCount(pageSize)
+      await expect(section.getByRole('article')).toHaveCount(
+        Math.min(pageSize, 40 - index * pageSize),
+      )
     }
-    await expect(next).toHaveCount(0)
+    await expect(next).toBeDisabled()
     expect(cursors).toEqual(['COVER-next', 'COVER-last'])
-    await section.getByRole('button', { name: '커버 이전 곡 보기' }).click()
+    await section.getByRole('button', { name: '이전 페이지' }).click()
     await expect(section.getByRole('article')).toHaveCount(pageSize)
     expect(cursors).toHaveLength(2)
     await page.unroute('**/api/v1/songs/groups?*')
@@ -787,7 +753,7 @@ test('인기순 섹션 커서가 만료되면 다른 섹션을 유지하고 해�
   await page.goto('/songs?groupBy=TYPE&sort=VIEWS')
   const cover = page.getByRole('region', { name: '커버 곡 목록', exact: true })
   for (let i = 0; i < 3 && cursors.length === 0; i++)
-    await cover.getByRole('button', { name: '커버 다음 곡 보기' }).click()
+    await cover.getByRole('button', { name: '다음 페이지' }).click()
   await expect(
     cover.getByText('이 섹션의 곡을 불러오지 못했습니다', { exact: true }),
   ).toBeVisible()
@@ -841,7 +807,10 @@ test('분류 목록의 인기순 커서 만료는 그룹 목록도 첫 페이지
   await expect(
     page.getByRole('heading', { name: '이전 멤버', exact: true }),
   ).toBeVisible()
-  await page.getByRole('button', { name: '노래 더 보기', exact: true }).click()
+  await page
+    .getByRole('navigation', { name: '분류 목록 페이지' })
+    .getByRole('button', { name: '다음 페이지', exact: true })
+    .click()
   await expect(
     page.getByText('분류 목록을 더 불러오지 못했습니다', { exact: true }),
   ).toBeVisible()
@@ -933,21 +902,9 @@ test('분류 선택 여부와 화면 폭에 관계없이 카드 크기가 일치
       exact: true,
     })
     await expect(region).toBeVisible()
-    await expect
-      .poll(() =>
-        region.evaluate((el) => {
-          const image = el
-            .querySelector('article .aspect-video')!
-            .getBoundingClientRect()
-          const arrow = el
-            .querySelector('button[aria-label="오리지널 다음 곡 보기"]')!
-            .getBoundingClientRect()
-          return Math.abs(
-            image.top + image.height / 2 - (arrow.top + arrow.height / 2),
-          )
-        }),
-      )
-      .toBeLessThan(1)
+    await expect(
+      region.getByRole('navigation', { name: '오리지널 곡 목록 페이지' }),
+    ).toBeVisible()
     const expected = width >= 1024 ? 6 : width >= 768 ? 3 : 2
     await expect(region.getByRole('article')).toHaveCount(expected)
     for (const card of await region.getByRole('article').all()) {
@@ -955,4 +912,136 @@ test('분류 선택 여부와 화면 폭에 관계없이 카드 크기가 일치
       expect(Math.abs(bounds!.width - flat!.width)).toBeLessThan(1)
     }
   }
+})
+
+test('Figma 전체곡 화면에서 유형과 멤버가 같은 목록에 적용된다', async ({
+  page,
+}) => {
+  const member = { id: makeSong(1).participants[0]!.id, name: '테스트 멤버' }
+  await page.route('**/api/v1/members?*', (route) =>
+    route.fulfill({ json: { ...emptyPage, items: [member], totalCount: 1 } }),
+  )
+  const originalArtist = {
+    id: '00000000-0000-4000-8000-000000000078',
+    name: 'Vaundy',
+  }
+  await page.route('**/api/v1/songs/original-artists?*', (route) =>
+    route.fulfill({ json: [originalArtist] }),
+  )
+  await page.route('**/api/v1/songs?*', (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const type = params.get('type') === 'ORIGINAL' ? 'ORIGINAL' : 'COVER'
+    const version = params.get('videoVersion')
+    const count =
+      params.has('memberIds') ||
+      params.has('originalArtistId') ||
+      version === '3D'
+        ? 1
+        : 12
+    return route.fulfill({
+      json: {
+        ...emptyPage,
+        items: Array.from({ length: count }, (_, index) =>
+          makeSong(
+            version === 'ALL' && index === 11 ? 1 : index + 1,
+            version === '3D' || (version === 'ALL' && index === 11)
+              ? { type, videoVersion: '3D', youtubeId: 'altVideo_01' }
+              : {
+                  type,
+                  videoVersion: 'STANDARD',
+                  youtubeId: `testvid${String(index).padStart(4, '0')}`,
+                },
+          ),
+        ),
+        totalCount: count,
+      },
+    })
+  })
+  await page.goto('/songs')
+  const list = page.getByRole('region', { name: '전체곡 목록' })
+  const rows = list.getByRole('article')
+  await expect(page.getByRole('heading', { name: '전체 곡' })).toBeVisible()
+  await expect(page.getByText('총 12곡')).toBeVisible()
+  await expect(rows).toHaveCount(10)
+  const desktop = page.viewportSize()!.width >= 1024
+  const firstRow = (await rows.first().boundingBox())!
+  expect(firstRow.height).toBeCloseTo(desktop ? 78.5 : 72.875, 1)
+  if (desktop) {
+    const badge = (await rows
+      .first()
+      .getByText('COVER', { exact: true })
+      .boundingBox())!
+    expect(badge.x).toBeGreaterThan(firstRow.x + firstRow.width * 0.85)
+    expect(badge.y).toBeLessThan(firstRow.y + firstRow.height / 2)
+  }
+
+  expect((await rows.nth(1).boundingBox())!.y).toBeGreaterThan(
+    (await rows.first().boundingBox())!.y,
+  )
+  await page.getByRole('button', { name: '다음 페이지' }).click()
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText('테스트 노래 11')
+  await expect(rows.last()).toContainText('3D LIVE')
+  await expect(rows.last().getByRole('link')).toHaveAttribute(
+    'href',
+    '/songs/altVideo_01',
+  )
+  await page.getByRole('button', { name: '3D 라이브' }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('3D LIVE')
+
+  await page.getByRole('button', { name: '오리지널', exact: true }).click()
+  await expect(rows).toHaveCount(10)
+  await expect(rows.first()).toContainText('ORIGINAL')
+  await page.getByRole('button', { name: '커버', exact: true }).click()
+  await expect(rows.first()).toContainText('COVER')
+  const artist = page.getByRole('combobox', {
+    name: '원곡 가수 검색',
+    exact: true,
+  })
+  await artist.fill('Vau')
+  const option = page.getByRole('option', { name: originalArtist.name })
+  await expect(option).toBeVisible()
+  await expect(rows).toHaveCount(10)
+  const artistRequest = page.waitForRequest((candidate) => {
+    const params = new URL(candidate.url()).searchParams
+    return (
+      params.get('originalArtistId') === originalArtist.id &&
+      params.get('type') === 'COVER' &&
+      params.get('videoVersion') === 'STANDARD'
+    )
+  })
+  await option.click()
+  await artistRequest
+  await expect(rows).toHaveCount(1)
+  await expect(artist).toHaveValue('Vaundy')
+  await expect(artist).toHaveClass(/text-brand/)
+  await artist.fill('다시 검색')
+  await expect(artist).not.toHaveClass(/text-brand/)
+  await expect(rows).toHaveCount(1)
+  await expect(page).toHaveURL(/\/songs$/)
+  await page.getByRole('button', { name: '원곡 가수 검색어 지우기' }).click()
+  await expect(rows).toHaveCount(10)
+
+  await page.getByRole('button', { name: '전체 멤버' }).click()
+  await page.getByRole('textbox', { name: '멤버 이름 검색' }).fill('테스트')
+  const request = page.waitForRequest((candidate) => {
+    const url = new URL(candidate.url())
+    return (
+      url.pathname === '/api/v1/songs' &&
+      url.searchParams.get('type') === 'COVER' &&
+      url.searchParams.get('memberIds') === member.id
+    )
+  })
+  await page.getByRole('button', { name: member.name, exact: true }).click()
+  await request
+  await expect(rows).toHaveCount(1)
+  await expect(page.getByText('총 1곡')).toBeVisible()
+  await expect(page).toHaveURL(/\/songs$/)
+  await page.goBack()
+  await expect(rows).toHaveCount(10)
+  await expect(
+    page.getByRole('button', { name: '커버', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await expect(page).toHaveURL(/\/songs$/)
 })

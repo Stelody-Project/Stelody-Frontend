@@ -1,3 +1,4 @@
+import { SongRowsSkeleton } from '@/widgets/song-grid'
 import { Button } from '@/shared/ui/button'
 import { memberSongSelection } from '../model/song-filters'
 import { useMemberSongFilters } from '../model/use-member-song-filters'
@@ -7,12 +8,6 @@ import {
   memberProfileArtwork,
   memberProfileCard,
   memberProfileCounts,
-  memberSongPageSize,
-  memberSongRow,
-  memberSongTable,
-  memberSongTableHeader,
-  memberSongThumbnail,
-  memberSongTitleCell,
   memberSongTypeButton,
   memberSongTypeRow,
   memberSongTypes,
@@ -83,7 +78,7 @@ export function MemberSkeleton() {
             ))}
           </div>
         )}
-        <MemberSongRowsSkeleton />
+        <SongRowsSkeleton />
       </div>
     </div>
   )
@@ -92,39 +87,7 @@ export function MemberSkeleton() {
 export function MemberSongListSkeleton() {
   return (
     <div role="status" aria-label="노래 불러오는 중" aria-busy="true">
-      <MemberSongRowsSkeleton />
-    </div>
-  )
-}
-
-function MemberSongRowsSkeleton() {
-  return (
-    <div aria-hidden="true" className={memberSongTable}>
-      <div
-        className={`${memberSongRow} ${memberSongTableHeader} motion-safe:animate-pulse`}
-      >
-        <div className="h-5 w-8 rounded bg-line" />
-        <div className="h-5 w-16 rounded bg-line" />
-        <div className="h-5 w-8 rounded bg-line" />
-      </div>
-      <ul className="divide-y divide-line">
-        {Array.from({ length: memberSongPageSize }, (_, index) => (
-          <li
-            key={index}
-            className={`${memberSongRow} py-2.5 motion-safe:animate-pulse`}
-          >
-            <div className={memberSongTitleCell}>
-              <div className={`${memberSongThumbnail} shrink-0 bg-line`} />
-              <div className="flex min-w-0 w-32 flex-col gap-1">
-                <div className="h-5 w-full rounded bg-line" />
-                <div className="h-[18px] w-2/3 rounded bg-line lg:hidden" />
-              </div>
-            </div>
-            <div className="hidden h-5 w-20 max-w-full rounded bg-line lg:block" />
-            <div className="h-[19px] w-12 rounded-[5px] bg-line" />
-          </li>
-        ))}
-      </ul>
+      <SongRowsSkeleton />
     </div>
   )
 }

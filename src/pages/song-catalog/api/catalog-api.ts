@@ -1,6 +1,5 @@
-import { infiniteQueryOptions } from '@tanstack/react-query'
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { getSongs } from '@/entities/song'
-import { songCatalogOptions } from './queries'
 import { apiClient } from '@/shared/api/client'
 import type { ApiPaths, ApiSchemas, SongPage } from '@/shared/api/types'
 
@@ -31,16 +30,40 @@ const nextCursor = (
     ? last.nextCursor
     : undefined
 
-export function catalogOptions(sort: CatalogSort) {
-  if (sort === 'LATEST') return songCatalogOptions
+export type CatalogArtist = ApiSchemas['com.stelody.song.dto.SongDtos.Artist']
+
+export const catalogArtistsOptions = (search: string) =>
+  queryOptions({
+    queryKey: ['songs', 'catalog-artists', search],
+    enabled: Boolean(search),
+    staleTime: 60_000,
+    queryFn: ({ signal }) =>
+      apiClient.request<CatalogArtist[]>(
+        `/songs/original-artists?${new URLSearchParams({ q: search })}`,
+        { signal },
+      ),
+  })
+
+export type CatalogType = 'ALL' | 'ORIGINAL' | 'COVER' | '3D'
+
+export function catalogOptions(
+  sort: CatalogSort,
+  type: CatalogType = 'ALL',
+  memberId = '',
+  originalArtistId = '',
+) {
   return infiniteQueryOptions({
-    queryKey: ['songs', 'catalog', sort],
+    queryKey: ['songs', 'catalog', sort, type, memberId, originalArtistId],
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) =>
       getSongs(
         {
           mode: 'BROWSE',
           sort,
+          videoVersion: type === 'ALL' || type === '3D' ? type : 'STANDARD',
+          ...(type === 'COVER' || type === 'ORIGINAL' ? { type } : {}),
+          ...(type === 'COVER' && originalArtistId ? { originalArtistId } : {}),
+          ...(memberId ? { memberIds: [memberId] } : {}),
           size: 20,
           ...(pageParam ? { cursor: pageParam } : {}),
         },

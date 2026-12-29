@@ -1,28 +1,18 @@
+import { SongRows, songListPageSize } from '@/widgets/song-grid'
 import { useState } from 'react'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router'
 import { memberSongsOptions } from '../api/queries'
-import { useMemberDirectory } from '@/entities/member'
 import {
   defaultMemberSongFilters,
   memberSongParams,
   memberSongSelection,
   type MemberSongFilters,
 } from '../model/song-filters'
-import { participantLabel } from '@/entities/song'
-import { songPath } from '@/entities/song'
 import { ApiError } from '@/shared/api/errors'
-import { Artwork } from '@/shared/ui/artwork'
 import { Button } from '@/shared/ui/button'
 import { StatePanel } from '@/shared/ui/state-panel'
 import {
   memberCoverButton,
-  memberSongPageSize,
-  memberSongRow,
-  memberSongTable,
-  memberSongTableHeader,
-  memberSongThumbnail,
-  memberSongTitleCell,
   memberSongTypeButton,
   memberSongTypeRow,
   memberSongTypes,
@@ -37,7 +27,7 @@ function useMemberSongsQuery(
   enabled: boolean,
 ) {
   return useInfiniteQuery({
-    ...memberSongsOptions(memberId, filters, memberSongPageSize),
+    ...memberSongsOptions(memberId, filters, songListPageSize),
     enabled,
   })
 }
@@ -153,16 +143,13 @@ function MemberSongList({
   const [loadingPage, setLoadingPage] = useState(false)
   const [failedPage, setFailedPage] = useState<number | null>(null)
   const client = useQueryClient()
-  const options = memberSongsOptions(memberId, filters, memberSongPageSize)
+  const options = memberSongsOptions(memberId, filters, songListPageSize)
   const pages = query.data?.pages ?? []
   const page = Math.min(requestedPage, Math.max(0, pages.length - 1))
   const songs = pages[page]?.items ?? []
   const total = pages[0]?.totalCount ?? 0
-  const pageCount = Math.ceil(total / memberSongPageSize)
+  const pageCount = Math.ceil(total / songListPageSize)
   const firstButton = Math.max(0, Math.min(page - 2, pageCount - 5))
-  const members = useMemberDirectory(
-    songs.some(({ participants }) => participants.length > 1),
-  )
   const retry = () => {
     if (
       query.error instanceof ApiError &&
@@ -221,77 +208,10 @@ function MemberSongList({
     return <StatePanel title="조건에 맞는 공개 곡이 없습니다" />
   return (
     <>
-      <div className={memberSongTable}>
-        <div
-          aria-hidden="true"
-          className={`${memberSongRow} ${memberSongTableHeader}`}
-        >
-          <span>곡</span>
-          <span>참여 멤버</span>
-          <span>유형</span>
-        </div>
-        <ul className="home-section-enter divide-y divide-line">
-          {songs.map((song) => {
-            const isThreeD =
-              song.videoVersion === '3D' || filters.videoVersion === '3D'
-            const label = isThreeD
-              ? '3D LIVE'
-              : song.type === 'ORIGINAL'
-                ? 'ORIGINAL'
-                : 'COVER'
-            const participants = participantLabel(song, members)
-            const videoId = isThreeD
-              ? (song.threeDYoutubeId ?? song.youtubeId)
-              : song.youtubeId
-            return (
-              <li key={song.id}>
-                <Link
-                  to={songPath(
-                    videoId ? { id: song.id, youtubeId: videoId } : song,
-                  )}
-                  className={`${memberSongRow} py-2.5 transition-colors hover:bg-surface focus-visible:bg-surface`}
-                >
-                  <div className={memberSongTitleCell}>
-                    <Artwork
-                      src={song.thumbnailUrl}
-                      className={memberSongThumbnail}
-                    />
-                    <div className="min-w-0">
-                      <p
-                        className="truncate text-sm font-medium lg:text-[15px]"
-                        title={song.title}
-                      >
-                        {song.title}
-                      </p>
-                      <p
-                        className="mt-1 truncate text-xs text-muted lg:hidden"
-                        title={participants}
-                      >
-                        {participants}
-                      </p>
-                    </div>
-                  </div>
-                  <span
-                    className="hidden truncate text-[13px] text-muted lg:block"
-                    title={participants}
-                  >
-                    {participants}
-                  </span>
-                  <span
-                    className={`w-fit whitespace-nowrap rounded-[5px] px-1.5 py-0.5 text-[10px] font-medium ${label === 'COVER' ? 'text-ink' : 'bg-tint text-brand'}`}
-                  >
-                    {label}
-                  </span>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
-      </div>
+      <SongRows songs={songs} showThreeD={filters.videoVersion === '3D'} />
       <p role="status" className="sr-only">
-        {page * memberSongPageSize + 1}–
-        {page * memberSongPageSize + songs.length} / 전체{' '}
-        {total.toLocaleString('ko-KR')}곡
+        {page * songListPageSize + 1}–{page * songListPageSize + songs.length} /
+        전체 {total.toLocaleString('ko-KR')}곡
       </p>
       {pageCount > 1 && (
         <nav
