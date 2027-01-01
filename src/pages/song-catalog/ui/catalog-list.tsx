@@ -1,7 +1,7 @@
 import { CatalogPagination } from './catalog-pagination'
 import { scrollCatalogToTop } from './catalog-scroll'
 import { useLocation, useNavigate } from 'react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { uniqueSongs } from '@/entities/song'
 import {
@@ -35,10 +35,20 @@ export function FlatCatalog({
   const pageSize = songListPageSize
   const songs = uniqueSongs(query.data?.pages ?? [], videoIdentity)
   const loadedPageCount = Math.ceil(songs.length / pageSize)
-  const page = Math.min(
-    location.state?.catalogPage ?? 0,
-    Math.max(0, loadedPageCount - 1),
+  const savedPage = Number(location.state?.catalogPage) || 0
+  const restoring = Boolean(
+    query.hasNextPage &&
+    savedPage > 0 &&
+    songs.length < (savedPage + 1) * pageSize,
   )
+  const { fetchNextPage, isFetching, isError } = query
+
+  useEffect(() => {
+    if (restoring && !isFetching && !isError)
+      void fetchNextPage({ cancelRefetch: false })
+  }, [fetchNextPage, isError, isFetching, restoring])
+
+  const page = Math.min(savedPage, Math.max(0, loadedPageCount - 1))
   const pageCount = query.hasNextPage
     ? Math.max(
         loadedPageCount + 1,
@@ -109,6 +119,10 @@ export function FlatCatalog({
       void client.resetQueries({ queryKey: options.queryKey, exact: true })
       return
     }
+    if (restoring) {
+      void fetchNextPage({ cancelRefetch: false })
+      return
+    }
     if (query.isFetchNextPageError && failedPage !== null)
       void selectPage(failedPage)
     else void query.refetch()
@@ -116,7 +130,7 @@ export function FlatCatalog({
 
   return (
     <section aria-label="전체곡 목록" className="flex min-w-0 flex-col gap-6">
-      {query.isPending ? (
+      {query.isPending || (restoring && !isError) ? (
         <div role="status" aria-label="노래 불러오는 중" aria-busy="true">
           <SongRowsSkeleton count={5} />
         </div>
@@ -148,7 +162,7 @@ export function FlatCatalog({
       <CatalogPagination
         page={page}
         pageCount={pageCount}
-        busy={pendingPage !== null}
+        busy={restoring || pendingPage !== null}
         onSelect={(target) => void selectPage(target)}
       />
     </section>

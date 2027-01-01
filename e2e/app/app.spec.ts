@@ -49,7 +49,7 @@ test('공통 메뉴와 브랜드 링크가 이동하고 화면이 넘치지 않�
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
   for (const [label, heading] of [
-    ['전체곡', '전체곡'],
+    ['전체곡', '전체 곡'],
     ['멤버', '전체 멤버'],
   ]) {
     await menu.click()

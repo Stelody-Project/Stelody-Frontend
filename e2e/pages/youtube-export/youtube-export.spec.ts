@@ -445,7 +445,7 @@ test('활성 작업 조회가 늦게 도착해도 떠나는 화면을 되돌리�
   release()
   await expect(page).toHaveURL(/\/songs$/)
   await expect(
-    page.getByRole('heading', { name: '전체곡', exact: true }),
+    page.getByRole('heading', { name: '전체 곡', exact: true }),
   ).toBeVisible()
   expect(s.created).toHaveLength(0)
 })
@@ -997,7 +997,7 @@ test('늦게 도착한 접수 응답이 떠난 화면을 다시 열지 않는다
   release()
   await expect(page).toHaveURL(/\/songs$/)
   await expect(
-    page.getByRole('heading', { name: '전체곡', exact: true }),
+    page.getByRole('heading', { name: '전체 곡', exact: true }),
   ).toBeVisible()
   expect(s.created).toHaveLength(1)
 })
@@ -1017,7 +1017,7 @@ for (const code of ['PLAYLIST_CHANGED', 'YOUTUBE_CONNECTION_REQUIRED'])
     release()
     await expect(page).toHaveURL(/\/songs$/)
     await expect(
-      page.getByRole('heading', { name: '전체곡', exact: true }),
+      page.getByRole('heading', { name: '전체 곡', exact: true }),
     ).toBeVisible()
     expect(s.created).toHaveLength(1)
   })
