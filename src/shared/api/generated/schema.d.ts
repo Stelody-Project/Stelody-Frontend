@@ -1623,6 +1623,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/songs/original-artists': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * 원곡 가수 후보 검색
+     * @description 공개 커버에 연결된 원곡 가수의 이름과 별칭을 검색합니다. 최대 20개 ID와 이름을 반환합니다. 공백·대소문자를 구분하지 않으며 빈 검색어는 빈 배열입니다.
+     *
+     *     업무 오류는 application/problem+json의 code와 traceId로 확인합니다.
+     */
+    get: operations['get_songs_original_artists']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/songs': {
     parameters: {
       query?: never
@@ -3014,6 +3036,11 @@ export interface components {
       name: string
     }
     'com.stelody.song.dto.SongDtos.Card': {
+      /**
+       * @description 반환된 영상의 버전입니다.
+       * @enum {string}
+       */
+      videoVersion?: 'STANDARD' | '3D'
       /** @description 현재 대표 YouTube 영상 ID. 공개 페이지 주소 /songs/{youtubeId}에 사용합니다. id는 기존 곡 UUID로 유지합니다. */
       youtubeId?: string
       /** Format: uuid */
@@ -9236,9 +9263,66 @@ export interface operations {
       }
     }
   }
+  get_songs_original_artists: {
+    parameters: {
+      query?: {
+        q?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['com.stelody.song.dto.SongDtos.Artist'][]
+        }
+      }
+      /** @description INVALID_CATALOG_QUERY: 검색어는 최대 200자입니다. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ApiProblem']
+        }
+      }
+      /** @description RATE_LIMIT_EXCEEDED: IP당 60초 동안 동일 분류의 요청을 합산하여 120회 허용합니다. Retry-After 초 이후 재시도하세요. DB/세션 접근 전 차단하며 Cache-Control: no-store를 사용합니다. */
+      429: {
+        headers: {
+          /** @description 재시도까지 대기할 초 */
+          'Retry-After'?: number
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ApiProblem']
+        }
+      }
+      /** @description 요청 검증·업무 조건·외부 연동 오류. HTTP 상태와 code를 확인하세요. 로그인 상태 확인·복구 중 저장소 장애는 모든 API에서 503 LOGIN_STORAGE_UNAVAILABLE일 수 있으며 로그인 해제나 업무 성공으로 처리하지 않습니다. */
+      default: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/problem+json': components['schemas']['ApiProblem']
+        }
+      }
+    }
+  }
   get_songs: {
     parameters: {
       query?: {
+        /** @description 선택한 원곡 가수의 UUID로 커버곡을 정확히 필터링합니다. */
+        originalArtistId?: string
+        /** @description 생략 시 대표 영상. 지정하면 해당 버전의 공개 영상별 조회 */
+        videoVersion?: 'ALL' | 'STANDARD' | '3D'
+        /** @description 커버곡의 원곡 가수 이름·별칭 부분 검색. q와 함께 지정하면 두 조건을 모두 적용합니다. */
+        originalArtistQuery?: string
         /** @description 최대 200자. NFKC 정규화 후 공백·영어 대소문자를 무시하여 곡 제목·곡 별칭·원곡 제목과 별칭·참여 멤버 및 아티스트 이름과 별칭을 검색합니다. 정식 제목은 바뀌지 않으며 같은 곡은 한 번만 반환합니다. totalCount·정렬·커서에 같은 검색 규칙을 적용합니다. 생략은 전체 탐색, 명시한 빈 검색어는 기존 SEARCH 계약에 따라 빈 결과입니다. */
         q?: string
         type?: 'ALL' | 'COVER' | 'ORIGINAL'

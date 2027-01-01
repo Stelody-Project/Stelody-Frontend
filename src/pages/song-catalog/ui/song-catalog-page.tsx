@@ -1,52 +1,58 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { catalogOptions, groupKey, groupSongsKey } from '../api/catalog-api'
-import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { Button } from '@/shared/ui/button'
-import { StatePanel } from '@/shared/ui/state-panel'
-import { FlatCatalog } from './catalog-list'
-import { GroupedCatalog } from './catalog-groups'
-import { CatalogSortMenu } from './catalog-sort'
-import type { CatalogGrouping, CatalogSort } from '../api/catalog-api'
 import {
-  isCatalogGrouping,
-  readCatalogGrouping,
-  rememberCatalogGrouping,
-} from '../model/catalog-grouping'
+  catalogOptions,
+  type CatalogArtist,
+  type CatalogSort,
+  type CatalogType,
+} from '../api/catalog-api'
+import { FlatCatalog } from './catalog-list'
+import { CatalogSortMenu } from './catalog-sort'
+import { CatalogMemberFilter } from './catalog-member-filter'
+import { CatalogArtistFilter } from './catalog-artist-filter'
 
-const groups: { value: CatalogGrouping; label: string }[] = [
-  { value: 'TYPE', label: '오리지널 / 커버' },
-  { value: 'MEMBER', label: '멤버별' },
-  { value: 'ORIGINAL_ARTIST', label: '원곡 가수별' },
-]
-const emptyHistory: Record<string, unknown> = {}
+const songTypes = [
+  ['ALL', '전체'],
+  ['ORIGINAL', '오리지널'],
+  ['COVER', '커버'],
+  ['3D', '3D 라이브'],
+] as const
+
 export function SongCatalogPage() {
-  const client = useQueryClient()
   const location = useLocation()
   const navigate = useNavigate()
-  const [params] = useSearchParams()
-  const history =
-    location.state && typeof location.state === 'object'
-      ? (location.state as Record<string, unknown>)
-      : emptyHistory
-  const hasHistoryGrouping = Object.hasOwn(history, 'catalogGrouping')
-  const historyGrouping = history.catalogGrouping
-  const grouping = params.has('groupBy')
-    ? params.get('groupBy')
-    : hasHistoryGrouping &&
-        (historyGrouping === null || typeof historyGrouping === 'string')
-      ? historyGrouping
-      : readCatalogGrouping()
-  const sorting = params.get('sort') ?? 'LATEST'
-  const validGrouping = grouping === null || isCatalogGrouping(grouping)
-  const validSort = ['LATEST', 'OLDEST', 'VIEWS'].includes(sorting)
-  const groupBy = grouping as CatalogGrouping | null
-  const sort = sorting as CatalogSort
+  const params = new URLSearchParams(location.search)
+  const typeParameter = params.get('type')
+  const memberParameter = params.get('member')
+  const sortParameter = params.get('sort')
+  const hasFilterParams = ['type', 'member', 'sort'].some((key) =>
+    params.has(key),
+  )
+  const stored = location.state?.catalogFilters
+  const type =
+    songTypes.find(
+      ([value]) => value === (typeParameter ?? stored?.type),
+    )?.[0] ?? 'ALL'
+  const requestedSort = sortParameter ?? stored?.sort
+  const sort: CatalogSort =
+    requestedSort === 'OLDEST' || requestedSort === 'VIEWS'
+      ? requestedSort
+      : 'LATEST'
+  const memberId = memberParameter ?? stored?.member ?? ''
+  const storedArtist = stored?.artist
+  const artist: CatalogArtist | null =
+    type === 'COVER' &&
+    typeof storedArtist?.id === 'string' &&
+    typeof storedArtist?.name === 'string'
+      ? storedArtist
+      : null
+
   useEffect(() => {
-    if (validGrouping) rememberCatalogGrouping(groupBy)
-    if (!params.has('groupBy') && hasHistoryGrouping) return
-    const clean = new URLSearchParams(params)
-    clean.delete('groupBy')
+    if (!hasFilterParams) return
+    const clean = new URLSearchParams(location.search)
+    for (const key of ['type', 'member', 'sort']) clean.delete(key)
     void navigate(
       {
         pathname: location.pathname,
@@ -56,111 +62,105 @@ export function SongCatalogPage() {
       {
         replace: true,
         preventScrollReset: true,
-        state: { ...history, catalogGrouping: grouping },
+        state: {
+          ...location.state,
+          catalogFilters: { type, sort, member: memberId, artist },
+          catalogPage: 0,
+        },
       },
     )
-  }, [
-    groupBy,
-    grouping,
-    validGrouping,
-    params,
-    hasHistoryGrouping,
-    history,
-    navigate,
-    location.pathname,
-    location.hash,
-  ])
-  function change(nextGroup: CatalogGrouping | null, nextSort: CatalogSort) {
-    if (nextGroup === groupBy && nextSort === sort) return
-    if (nextGroup) {
-      client.removeQueries({
-        queryKey: groupKey(nextGroup, nextSort),
-        exact: true,
-      })
-      client.removeQueries({ queryKey: groupSongsKey(nextGroup, nextSort) })
-    } else {
-      client.removeQueries({
-        queryKey: catalogOptions(nextSort).queryKey,
-        exact: true,
-      })
-    }
-    const next = new URLSearchParams()
-    if (nextSort !== 'LATEST') next.set('sort', nextSort)
+  }, [artist, hasFilterParams, location, memberId, navigate, sort, type])
+
+  const options = catalogOptions(sort, type, memberId, artist?.id)
+  const query = useInfiniteQuery(options)
+  const total = query.data?.pages[0]?.totalCount
+
+  function change(next: {
+    sort?: CatalogSort
+    type?: CatalogType
+    member?: string
+    artist?: CatalogArtist | null
+  }) {
+    const filters = { sort, type, member: memberId, artist, ...next }
+    if (filters.type !== 'COVER') filters.artist = null
+    if (
+      filters.sort === sort &&
+      filters.type === type &&
+      filters.member === memberId &&
+      filters.artist?.id === artist?.id
+    )
+      return
     void navigate(
       {
         pathname: location.pathname,
-        search: next.toString(),
+        search: location.search,
         hash: location.hash,
       },
       {
         preventScrollReset: true,
-        state: { ...history, catalogGrouping: nextGroup },
+        state: { ...location.state, catalogFilters: filters, catalogPage: 0 },
       },
     )
   }
+
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
-      <section
-        aria-labelledby="catalog-title"
-        className="flex min-w-0 flex-1 flex-col gap-8 px-5 py-8 md:px-8"
-      >
-        <div className="home-section-enter flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-4">
-            <h1 id="catalog-title" className="text-2xl font-bold leading-[1.5]">
-              전체곡
-            </h1>
-            <CatalogSortMenu
-              sort={validSort ? sort : 'LATEST'}
-              onChange={(value) =>
-                change(validGrouping ? groupBy : null, value)
-              }
-            />
-          </div>
-          <div
-            role="group"
-            aria-label="곡 분류"
-            className="flex flex-wrap gap-2"
+    <section
+      aria-labelledby="catalog-title"
+      className="flex min-w-0 flex-1 flex-col gap-3.5 bg-white px-4 pb-9 pt-6 lg:gap-4 lg:px-6 lg:pt-[30px] [[data-theme=dark]_&]:bg-bg"
+    >
+      <div className="flex min-h-11 items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2 lg:gap-3">
+          <h1
+            id="catalog-title"
+            className="text-[23px] font-bold leading-tight lg:text-[28px]"
           >
-            {groups.map(({ value, label }) => (
-              <Button
-                key={value}
-                aria-pressed={groupBy === value}
-                variant={groupBy === value ? 'primary' : 'secondary'}
-                className={`min-h-10 rounded-lg px-3 py-2 text-xs ${groupBy !== value ? 'bg-subtle text-on-accent' : ''}`}
-                onClick={() =>
-                  change(
-                    groupBy === value ? null : value,
-                    validSort ? sort : 'LATEST',
-                  )
-                }
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
+            전체 곡
+          </h1>
+          {total !== undefined && (
+            <span className="rounded-lg bg-tint px-[9px] py-1 text-[13px] font-bold leading-5 text-brand lg:px-3 lg:py-[5px] lg:text-[15px] lg:leading-[23px]">
+              총 {total.toLocaleString('ko-KR')}곡
+            </span>
+          )}
         </div>
-        {!validGrouping || !validSort ? (
-          <StatePanel
-            title="조회 조건을 확인해 주세요"
-            description="분류 또는 정렬 조건이 올바르지 않습니다."
-            onRetry={() => {
-              rememberCatalogGrouping(null)
-              void navigate(
-                { pathname: location.pathname, hash: location.hash },
-                { state: { ...history, catalogGrouping: null } },
-              )
-            }}
+      </div>
+      <div
+        role="group"
+        aria-label="곡 유형"
+        className="flex min-h-8 flex-wrap items-center gap-1.5 lg:min-h-[39px] lg:gap-2"
+      >
+        {songTypes.map(([value, label]) => (
+          <Button
+            key={value}
+            aria-pressed={type === value}
+            className={`min-h-0 cursor-pointer rounded-lg px-2 py-2 text-xs font-normal leading-[14px] lg:px-[18px] lg:py-2.5 lg:text-sm lg:leading-[17px] ${type === value ? 'border-0 bg-[#efeaff] text-brand [[data-theme=dark]_&]:bg-[#372f55]' : 'border border-[#e7eaf3] bg-[#f8f9fd] text-[#68748f] [[data-theme=dark]_&]:border-[#373c4e] [[data-theme=dark]_&]:bg-[#202331] [[data-theme=dark]_&]:text-[#a3a9c1]'}`}
+            onClick={() => change({ type: value })}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      <div className="flex items-center justify-end gap-2">
+        {type === 'COVER' && (
+          <CatalogArtistFilter
+            key={artist?.id ?? ''}
+            selected={artist}
+            onChange={(artist) => change({ artist })}
           />
-        ) : groupBy ? (
-          <GroupedCatalog
-            key={`${groupBy}-${sort}`}
-            groupBy={groupBy}
-            sort={sort}
-          />
-        ) : (
-          <FlatCatalog key={sort} sort={sort} />
         )}
-      </section>
-    </div>
+        <CatalogSortMenu
+          sort={sort}
+          onChange={(value) => change({ sort: value })}
+        />
+        <CatalogMemberFilter
+          memberId={memberId}
+          onChange={(member) => change({ member })}
+        />
+      </div>
+      <FlatCatalog
+        key={JSON.stringify(options.queryKey)}
+        options={options}
+        query={query}
+      />
+    </section>
   )
 }

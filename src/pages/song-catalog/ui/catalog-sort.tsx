@@ -20,13 +20,12 @@ export function CatalogSortMenu({
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <Button
-          size="icon"
-          className="border-0 bg-transparent"
+          className="h-[34px] min-h-0 cursor-pointer gap-1.5 rounded-lg border border-[#e7eaf3] bg-[#f8f9fd] px-2 py-0 text-[13px] font-normal text-[#68748f] lg:h-[35px] lg:gap-2 lg:px-3 lg:text-sm [[data-theme=dark]_&]:border-[#373c4e] [[data-theme=dark]_&]:bg-[#202331] [[data-theme=dark]_&]:text-[#a3a9c1]"
           aria-label={`정렬 선택: ${sortLabels[sort]}`}
         >
           <svg
-            width="22"
-            height="22"
+            width="18"
+            height="18"
             viewBox="0 0 24 24"
             fill="none"
             aria-hidden="true"
@@ -38,18 +37,19 @@ export function CatalogSortMenu({
               strokeLinejoin="round"
             />
           </svg>
+          {sortLabels[sort]}
         </Button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           align="end"
           sideOffset={8}
-          className="z-50 min-w-36 rounded-xl border border-line bg-surface p-2 text-ink shadow-lg"
+          className="z-50 w-36 rounded-xl border border-line bg-white p-[7px] text-ink [[data-theme=dark]_&]:bg-[#1b1e2b]"
         >
           <div
             role="menu"
             aria-label="곡 정렬"
-            className="grid gap-1"
+            className="grid gap-[3px]"
             onKeyDown={(event) => {
               const buttons = Array.from(
                 event.currentTarget.querySelectorAll<HTMLButtonElement>(
@@ -81,7 +81,7 @@ export function CatalogSortMenu({
                   key={value}
                   role="menuitemradio"
                   aria-checked={sort === value}
-                  className={`min-h-11 justify-start px-3 py-2 ${sort === value ? 'bg-tint text-brand' : ''}`}
+                  className={`h-[38px] min-h-0 cursor-pointer justify-start rounded-lg bg-transparent px-3 py-0 font-normal hover:bg-tint ${sort === value ? 'bg-tint font-bold text-brand' : ''}`}
                   onClick={() => {
                     onChange(value)
                     setOpen(false)

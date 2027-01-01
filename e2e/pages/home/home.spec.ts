@@ -438,7 +438,7 @@ test('홈의 간결한 곡 카드를 표시하고 최신곡 전체 목록으로 
   await expect(page.getByRole('article')).toHaveCount(2)
   await page.reload()
   await expect(
-    page.getByRole('heading', { name: '전체곡', exact: true }),
+    page.getByRole('heading', { name: '전체 곡', exact: true }),
   ).toBeVisible()
 })
 
@@ -561,17 +561,17 @@ test('추가 페이지 실패 후 기존 목록을 보존하고 같은 커서로
     )
   })
   await page.goto('/songs')
-  await expect(page.getByRole('article')).toHaveCount(20)
-  await page.getByRole('button', { name: '노래 더 보기', exact: true }).click()
+  await expect(page.getByRole('article')).toHaveCount(10)
+  await page.getByRole('button', { name: '3 페이지', exact: true }).click()
   await expect(page.getByText('노래를 더 불러오지 못했습니다')).toBeVisible()
-  await expect(page.getByRole('article')).toHaveCount(20)
+  await expect(page.getByRole('article')).toHaveCount(10)
   fail = false
   await page.getByRole('button', { name: '다시 시도' }).click()
-  await expect(page.getByRole('article')).toHaveCount(21)
+  await expect(page.getByRole('article')).toHaveCount(1)
   await expect(page.getByText('모든 노래를 불러왔습니다.')).toHaveCount(0)
   await expect(
-    page.getByRole('button', { name: '노래 더 보기', exact: true }),
-  ).toHaveCount(0)
+    page.getByRole('button', { name: '다음 페이지', exact: true }),
+  ).toBeDisabled()
   expect(cursors[0]).toBe(null)
   expect(cursors.slice(1).every((cursor) => cursor === 'opaque+/=')).toBe(true)
 })
@@ -617,29 +617,30 @@ test('멤버의 졸업 상태와 이미지 누락을 처리하고 화면이 넘�
   ).toBe(true)
 })
 
-test('스크롤로 다음 페이지를 불러오고 상세에서 돌아오면 목록과 위치를 유지한다', async ({
+test('다음 페이지로 이동하고 상세에서 돌아오면 목록과 위치를 유지한다', async ({
   page,
 }) => {
-  const first = Array.from({ length: 20 }, (_, i) => makeSong(i + 100))
+  const first = Array.from({ length: 10 }, (_, i) => makeSong(i + 100))
   await page.route('**/api/v1/songs?*', (route) => {
     const cursor = new URL(route.request().url()).searchParams.get('cursor')
     return route.fulfill({
       json: cursor
-        ? { ...emptyPage, items: [makeSong(150)], totalCount: 21 }
+        ? { ...emptyPage, items: [makeSong(150)], totalCount: 11 }
         : {
             items: first,
             nextCursor: 'automatic',
             hasNext: true,
-            totalCount: 21,
+            totalCount: 11,
           },
     })
   })
   await page.goto('/songs')
-  await expect(page.getByRole('article')).toHaveCount(20)
-  await page
-    .getByRole('button', { name: '노래 더 보기', exact: true })
-    .scrollIntoViewIfNeeded()
-  await expect(page.getByRole('article')).toHaveCount(21)
+  await expect(page.getByRole('article')).toHaveCount(10)
+  const pagination = page.getByRole('navigation', { name: '곡 목록 페이지' })
+  await expect(pagination).toHaveCount(1)
+  await pagination.getByRole('button', { name: '다음 페이지' }).click()
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
   const last = page.getByRole('link', { name: '테스트 노래 150 상세 보기' })
   await last.scrollIntoViewIfNeeded()
   const previousY = await page.evaluate(() => scrollY)
@@ -649,7 +650,7 @@ test('스크롤로 다음 페이지를 불러오고 상세에서 돌아오면 �
   ).toBeVisible()
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
   await page.goBack()
-  await expect(page.getByRole('article')).toHaveCount(21)
+  await expect(page.getByRole('article')).toHaveCount(1)
   await expect
     .poll(() => page.evaluate((y) => Math.abs(scrollY - y), previousY))
     .toBeLessThan(5)
@@ -808,7 +809,9 @@ test('멤버 명단 전체 페이지로 유닛 전원을 판정하고 혼합곡�
   })
   await page.goto('/songs')
   const full = page.getByRole('article').filter({ hasText: '유닛 전원곡' })
-  await expect(full.getByText('Universe', { exact: true })).toBeVisible()
+  await expect(
+    full.getByText('Universe', { exact: true }).filter({ visible: true }),
+  ).toBeVisible()
   expect(secondPage).toBe(true)
   await expect(
     page.getByRole('article').filter({ hasText: '유닛 일부곡' }),
@@ -825,7 +828,9 @@ test('멤버 명단 전체 페이지로 유닛 전원을 판정하고 혼합곡�
     ['Alice in Musicland', 'Mystic · Universe'],
   ]) {
     const card = page.getByRole('article').filter({ hasText: title! })
-    await expect(card.getByText(label!, { exact: true })).toBeVisible()
+    await expect(
+      card.getByText(label!, { exact: true }).filter({ visible: true }),
+    ).toBeVisible()
   }
 })
 
