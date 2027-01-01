@@ -809,7 +809,9 @@ test('멤버 명단 전체 페이지로 유닛 전원을 판정하고 혼합곡�
   })
   await page.goto('/songs')
   const full = page.getByRole('article').filter({ hasText: '유닛 전원곡' })
-  await expect(full.getByText('Universe', { exact: true })).toBeVisible()
+  await expect(
+    full.getByText('Universe', { exact: true }).filter({ visible: true }),
+  ).toBeVisible()
   expect(secondPage).toBe(true)
   await expect(
     page.getByRole('article').filter({ hasText: '유닛 일부곡' }),
@@ -826,7 +828,9 @@ test('멤버 명단 전체 페이지로 유닛 전원을 판정하고 혼합곡�
     ['Alice in Musicland', 'Mystic · Universe'],
   ]) {
     const card = page.getByRole('article').filter({ hasText: title! })
-    await expect(card.getByText(label!, { exact: true })).toBeVisible()
+    await expect(
+      card.getByText(label!, { exact: true }).filter({ visible: true }),
+    ).toBeVisible()
   }
 })
 
